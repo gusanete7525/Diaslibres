@@ -458,6 +458,13 @@ export function createApp({
   // Solo la portada en español (visitantes de España y sin país), cada 30 min, para no gastar
   // LiteAPI de más (~1.700 cotizaciones al día). Lo demás se sirve al momento y se renueva al pedirlo,
   // como mucho una vez cada 30 min por búsqueda.
+  // Listas de hoteles de las ciudades más buscadas, preparadas de antemano: sin ellas, la primera búsqueda de la ciudad
+  // espera ~6 s a que LiteAPI dé sus 2.000 hoteles antes de pedir ningún precio.
+  const WARM_CITIES = ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Málaga', 'Palma de Mallorca', 'Granada', 'Lisboa', 'Oporto', 'París', 'Roma', 'Londres'];
+  app.locals.warmHotelLists = async () => {
+    if (!live) return;
+    for (const city of WARM_CITIES) await live.hotels(city, { lang: 'es', priority: 'background' }).catch(() => {});
+  };
   app.locals.warmEscapes = () => escapeSearch.warm([[{ featured: '1' }, 'es', 'ES'], [{ featured: '1' }, 'es', null]], { recent: false });
   const escapeLimit = rateLimit({ max: 20, windowMs: 10 * 60 * 1000 });
   app.get('/api/escapes', escapeLimit, async (req, res) => {
@@ -1251,6 +1258,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     setInterval(() => app.locals.statsTick(), 20000).unref();
     // Escapadas de la portada calculadas por adelantado: el visitante no espera a LiteAPI.
     setTimeout(() => app.locals.warmEscapes(), 30 * 1000).unref();
+    setTimeout(() => app.locals.warmHotelLists(), 5 * 1000).unref();
+    setInterval(() => app.locals.warmHotelLists(), 6 * 60 * 60 * 1000).unref();
     setInterval(() => app.locals.warmEscapes(), 30 * 60 * 1000).unref();
     // Avisar a los buscadores de IndexNow pasado un rato (con los datos de las ciudades ya cargados).
     setTimeout(() => app.locals.submitIndexNow().catch((err) => console.error('[indexnow]', err.message)), 5 * 60 * 1000).unref();

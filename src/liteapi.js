@@ -304,7 +304,7 @@ export class LiteApi {
       cityRaw: h.city || '',
       country: countryName(h.country, lang),
       stars,
-      address: [h.address, [h.zip, h.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
+      address: [h.address, [h.zip, localCity(h.city, h.country, lang)].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
       website: null,
       lat: Number.isFinite(h.latitude) ? h.latitude : null,
       lng: Number.isFinite(h.longitude) ? h.longitude : null,
@@ -334,7 +334,8 @@ export class LiteApi {
   #rating(h) {
     const raw = typeof h.rating === 'number' && h.rating > 0 && h.rating <= 10 ? h.rating : null;
     if (!raw || !(Number(h.reviewCount) >= MIN_REVIEWS)) return null;
-    if (raw < RATING_SUSPECT) return round1(raw);
+    // Un 10 exacto, o una nota de 9,5 o más con menos de 50 opiniones, se comprueba con las opiniones.
+    if (raw < RATING_SUSPECT && !(raw >= 9.5 && Number(h.reviewCount) < 50)) return round1(raw);
     const hit = this.reviewScores.get(h.id);
     if (hit && Date.now() - hit.at < REVIEWS_TTL) return hit.score;
     this.#checkReviews(h.id);

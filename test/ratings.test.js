@@ -42,3 +42,22 @@ test('valoraciones: un 10 exacto se cambia por la media de las opiniones; sin da
   await live.settleReviews();
   assert.equal(asked.length, 2, 'no repite la consulta de opiniones ya comprobadas');
 });
+
+test('valoraciones: 9,5 o más con menos de 50 opiniones también se comprueba', async () => {
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/data/hotels')) return Response.json({ data: [
+      { id: 'lpFew', name: 'Pocas', city: 'Lisbon', country: 'pt', rating: 9.9, reviewCount: 14 },
+      { id: 'lpMany', name: 'Muchas', city: 'Lisbon', country: 'pt', rating: 9.6, reviewCount: 800 },
+    ] });
+    if (u.includes('/data/reviews')) return Response.json({ data: Array.from({ length: 14 }, () => ({ averageScore: 8.8 })) });
+    return Response.json({ error: { description: 'no esperado' } }, { status: 400 });
+  };
+  const live = new LiteApi({ key: 'prod_test', fetchImpl });
+  const list = await live.hotels('Lisboa, Portugal');
+  assert.equal(list.find((h) => h.liteId === 'lpFew').rating, null);
+  assert.equal(list.find((h) => h.liteId === 'lpMany').rating, 9.6);
+  assert.equal(list[0].city, 'Lisboa');
+  await live.settleReviews();
+  assert.equal(live.hotel('lite-lpFew').rating, 8.8);
+});
