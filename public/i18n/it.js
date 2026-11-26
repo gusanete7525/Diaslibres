@@ -776,5 +776,15 @@ export default {
   "La salida debe ser posterior a la entrada.": "Il check-out deve essere dopo il check-in.",
   "Como máximo 30 noches por reserva.": "Massimo 30 notti per prenotazione.",
   "La vuelta debe ser posterior a la ida.": "Il ritorno deve essere dopo l'andata.",
-  "El origen y el destino deben ser distintos.": "Origine e destinazione devono essere diverse."
+  "El origen y el destino deben ser distintos.": "Origine e destinazione devono essere diverse.",
+  "¿Sin destino fijo? Dinos cuántos días libres tienes y tu presupuesto, y te enseñamos a dónde puedes ir.": "Nessuna meta fissa? Dicci quanti giorni liberi hai e il tuo budget, e ti mostriamo dove puoi andare.",
+  "Más barato que Booking": "Più economico di Booking",
+  "Ejemplo real: Madrid, del 11 al 13 de diciembre de 2026, 2 adultos, precio total de la estancia.": "Esempio reale: Madrid, dall'11 al 13 dicembre 2026, 2 adulti, prezzo totale del soggiorno.",
+  "Hotel": "Hotel",
+  "Precios comprobados el 26-11-2026. Los precios cambian: compruébalo con tus fechas.": "Prezzi verificati il 26-11-2026. I prezzi cambiano: verificali per le tue date.",
+  "🔒 Pago seguro con tarjeta, procesado por Stripe": "🔒 Pagamento sicuro con carta, elaborato da Stripe",
+  "✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)": "✓ Prenotazioni gestite dal nostro partner Nuitee (LiteAPI)",
+  "🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.": "🔒 Pagamento sicuro elaborato da Stripe. Nell'estratto conto della carta l'addebito compare a nome di Nuitee, il nostro partner di prenotazione.",
+  "Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.": "Ti proponiamo la tariffa con cancellazione gratuita: solo {extra} in più di quella non rimborsabile ({cheapest}). Puoi sceglierne un'altra nell'elenco delle camere.",
+  "¿Dudas? Llámanos": "Domande? Chiamaci"
 };

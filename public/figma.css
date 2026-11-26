@@ -263,3 +263,15 @@ h1,h2,h3,.logo { font-family:inherit; }
   z-index:1;
   background:transparent;
 }
+/* Confianza: comparación real con Booking, pago seguro y socio de reservas */
+.trust-compare { max-width:720px; margin:28px auto 8px; padding:20px 24px; border:1px solid var(--line, #d9e3ee); border-radius:16px; background:var(--card, #fff); }
+.trust-compare h2 { margin:0 0 6px; font-size:22px; }
+.trust-compare p { margin:6px 0; }
+.trust-compare table { width:100%; border-collapse:collapse; margin:10px 0; font-size:15px; }
+.trust-compare th, .trust-compare td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line, #e3e9f0); }
+.trust-compare th:not(:first-child), .trust-compare td:not(:first-child) { text-align:right; white-space:nowrap; }
+.trust-compare td:nth-child(3) { text-decoration:line-through; color:var(--text-2, #667); }
+.trust-badges { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:13px; font-weight:600; }
+.escape-form .escape-intro { font-size:14px; }
+.pay-trust { font-size:12px; }
+@media(max-width:700px) { .trust-compare { margin:18px 0 4px; padding:16px; } .trust-compare h2 { font-size:19px; } .trust-compare table { font-size:14px; } }

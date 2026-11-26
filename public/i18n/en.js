@@ -775,5 +775,15 @@ export default {
   "La salida debe ser posterior a la entrada.": "Check-out must be after check-in.",
   "Como máximo 30 noches por reserva.": "30 nights maximum per booking.",
   "La vuelta debe ser posterior a la ida.": "The return must be after the outbound flight.",
-  "El origen y el destino deben ser distintos.": "Origin and destination must be different."
+  "El origen y el destino deben ser distintos.": "Origin and destination must be different.",
+  "¿Sin destino fijo? Dinos cuántos días libres tienes y tu presupuesto, y te enseñamos a dónde puedes ir.": "No fixed destination? Tell us how many free days you have and your budget, and we'll show you where you can go.",
+  "Más barato que Booking": "Cheaper than Booking",
+  "Ejemplo real: Madrid, del 11 al 13 de diciembre de 2026, 2 adultos, precio total de la estancia.": "Real example: Madrid, 11 to 13 December 2026, 2 adults, total price of the stay.",
+  "Hotel": "Hotel",
+  "Precios comprobados el 26-11-2026. Los precios cambian: compruébalo con tus fechas.": "Prices checked on 26-11-2026. Prices change: check them for your dates.",
+  "🔒 Pago seguro con tarjeta, procesado por Stripe": "🔒 Secure card payment, processed by Stripe",
+  "✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)": "✓ Bookings handled by our partner Nuitee (LiteAPI)",
+  "🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.": "🔒 Secure payment processed by Stripe. On your card statement the charge appears under Nuitee, our booking partner.",
+  "Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.": "We suggest the free-cancellation rate: only {extra} more than the non-refundable one ({cheapest}). You can pick another in the room list.",
+  "¿Dudas? Llámanos": "Questions? Call us"
 };

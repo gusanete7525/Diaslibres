@@ -42,11 +42,11 @@
         <p class="sub" data-i18n>Dinos cuántos días tienes libres y tu presupuesto; descubre a dónde puedes escaparte.</p>
         <div class="quick-search">
         <div class="search-modes" role="tablist" aria-label="Tipo de búsqueda">
-          <button type="button" role="tab" data-mode="escape" aria-selected="true" data-i18n>Por días libres</button>
-          <button type="button" role="tab" data-mode="hotels" aria-selected="false" data-i18n>Hotel con fechas</button>
+          <button type="button" role="tab" data-mode="hotels" aria-selected="true" data-i18n>Hotel con fechas</button>
+          <button type="button" role="tab" data-mode="escape" aria-selected="false" data-i18n>Por días libres</button>
           <button type="button" role="tab" data-mode="flights" aria-selected="false" data-i18n>Vuelo con fechas</button>
         </div>
-        <form id="quickHotel" class="escape-form quick-form" hidden>
+        <form id="quickHotel" class="escape-form quick-form">
           <label class="q-wide"><span data-i18n>Destino</span><input name="destination" required autocomplete="off" placeholder="Ciudad o zona" /></label>
           <label><span data-i18n>Entrada</span><input name="checkIn" type="date" required /></label>
           <label><span data-i18n>Salida</span><input name="checkOut" type="date" required /></label>
@@ -62,7 +62,8 @@
           <label><span data-i18n>Pasajeros</span><select name="passengers"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
           <button type="submit" class="btn primary" data-i18n>Buscar vuelos</button>
         </form>
-        <form id="escapeForm" class="escape-form">
+        <form id="escapeForm" class="escape-form" hidden>
+          <p class="escape-scope escape-intro" data-i18n>¿Sin destino fijo? Dinos cuántos días libres tienes y tu presupuesto, y te enseñamos a dónde puedes ir.</p>
           <label><span data-i18n>¿Cuántos días libres tienes?</span><select name="kind"><option value="any" data-i18n>Días sueltos</option><option value="weekend" data-i18n>Fin de semana · 3 días</option><option value="bridge" data-i18n>Puente · 4 días</option><option value="week" data-i18n>Semana completa · 7 días</option></select></label>
           <label><span data-i18n>Días</span><input name="days" type="number" min="2" max="15" value="3" required /></label>
           <label><span data-i18n>Mes aproximado</span><input name="month" type="month" required /></label>
@@ -86,6 +87,19 @@
       <figure class="hero-visual"><img src="/img/hero.jpg" width="574" height="350" alt="Playa al atardecer" fetchpriority="high" /><figcaption><span aria-hidden="true">↗</span><div><strong data-i18n>Tu destino. Tus fechas. Tu mejor precio.</strong><p data-i18n>El calendario te ayuda a elegir cuándo viajar.</p></div></figcaption></figure>
     </div>
     <div class="travel-benefits"><span data-i18n>✓ Fechas flexibles</span><span data-i18n>✓ Precios por día</span><span data-i18n>✓ Hoteles y vuelos en un lugar</span></div>
+    <section class="trust-compare" aria-labelledby="trustHeading">
+      <h2 id="trustHeading" data-i18n>Más barato que Booking</h2>
+      <p data-i18n>Ejemplo real: Madrid, del 11 al 13 de diciembre de 2026, 2 adultos, precio total de la estancia.</p>
+      <table>
+        <thead><tr><th data-i18n>Hotel</th><th>DíasLibres</th><th>Booking</th></tr></thead>
+        <tbody>
+          <tr><td>Hotel Único Madrid</td><td><b>800,40 €</b></td><td>963,97 €</td></tr>
+          <tr><td>Room Mate Alba</td><td><b>651,42 €</b></td><td>736,20 €</td></tr>
+        </tbody>
+      </table>
+      <p class="meta" data-i18n>Precios comprobados el 26-11-2026. Los precios cambian: compruébalo con tus fechas.</p>
+      <p class="trust-badges"><span data-i18n>🔒 Pago seguro con tarjeta, procesado por Stripe</span><span data-i18n>✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)</span><span id="trustContact" hidden></span></p>
+    </section>
     <section id="escapeFeatured" class="escape-featured" aria-labelledby="escapeHeading">
       <h2 id="escapeHeading" data-i18n>Escapadas de 3 días para el próximo mes</h2>
       <p id="escapeIntro" data-i18n>Comparamos algunas fechas y destinos para inspirarte. No es una búsqueda exhaustiva ni incluye el transporte.</p>
@@ -214,6 +228,7 @@
       <p id="bookReview" class="summary" hidden></p>
       <div id="payBox" class="paybox" hidden>
         <p class="meta" id="payHint"></p>
+        <p class="meta pay-trust" data-i18n>🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.</p>
         <div id="paymentElement"></div>
       </div>
       <p id="bookError" class="error" role="alert" hidden></p>
@@ -266,6 +281,7 @@
       <p id="flightReview" class="summary" hidden></p>
       <div id="flightPayBox" class="paybox" hidden>
         <p class="meta" id="flightPayHint"></p>
+        <p class="meta pay-trust" data-i18n>🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.</p>
         <div id="flightPayment"></div>
       </div>
       <p id="flightError" class="error" role="alert" hidden></p>

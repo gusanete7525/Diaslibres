@@ -566,7 +566,9 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
   }
   // data-hub: página general; la web no lanza una búsqueda al abrirla y deja visibles sus enlaces.
   if (page.view) out = out.replace(/<body(?=[ >])/, `<body data-start-view="${esc(page.view)}"${page.hub ? ` data-hub="${esc(page.hub)}"` : ''}${page.filters ? ` data-start-filters="${esc(JSON.stringify(page.filters))}"` : ''}`);
-  if (page.destination) out = out.replace('<input name="destination" ', `<input name="destination" value="${esc(page.destination)}" `);
+  // En el buscador rápido de hoteles y en el de la lista: la búsqueda que lanza la página es la de la ciudad (antes solo
+  // se rellenaba el rápido y la lista pedía hoteles sin destino: «Ideas de hoteles en varias ciudades»). El de vuelos no.
+  if (page.destination) out = out.replace(/<input name="destination" (?![^>]*data-kind="airport")/g, `<input name="destination" value="${esc(page.destination)}" `);
   if (page.origin) out = out.replace('<input name="origin" ', `<input name="origin" value="${esc(page.origin)}" `);
   // Texto visible para buscadores (y para quien entra antes de que cargue la web);
   // la búsqueda lo sustituye en cuanto llegan los resultados.

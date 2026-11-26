@@ -776,5 +776,15 @@ export default {
   "La salida debe ser posterior a la entrada.": "Le départ doit être après l'arrivée.",
   "Como máximo 30 noches por reserva.": "30 nuits maximum par réservation.",
   "La vuelta debe ser posterior a la ida.": "Le retour doit être après l'aller.",
-  "El origen y el destino deben ser distintos.": "L'origine et la destination doivent être différentes."
+  "El origen y el destino deben ser distintos.": "L'origine et la destination doivent être différentes.",
+  "¿Sin destino fijo? Dinos cuántos días libres tienes y tu presupuesto, y te enseñamos a dónde puedes ir.": "Pas de destination précise ? Dites-nous combien de jours libres vous avez et votre budget, et nous vous montrons où partir.",
+  "Más barato que Booking": "Moins cher que Booking",
+  "Ejemplo real: Madrid, del 11 al 13 de diciembre de 2026, 2 adultos, precio total de la estancia.": "Exemple réel : Madrid, du 11 au 13 décembre 2026, 2 adultes, prix total du séjour.",
+  "Hotel": "Hôtel",
+  "Precios comprobados el 26-11-2026. Los precios cambian: compruébalo con tus fechas.": "Prix vérifiés le 26-11-2026. Les prix changent : vérifiez-les pour vos dates.",
+  "🔒 Pago seguro con tarjeta, procesado por Stripe": "🔒 Paiement sécurisé par carte, traité par Stripe",
+  "✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)": "✓ Réservations gérées par notre partenaire Nuitee (LiteAPI)",
+  "🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.": "🔒 Paiement sécurisé traité par Stripe. Sur votre relevé de carte, le débit apparaît au nom de Nuitee, notre partenaire de réservation.",
+  "Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.": "Nous vous proposons le tarif avec annulation gratuite : seulement {extra} de plus que le tarif non remboursable ({cheapest}). Vous pouvez en choisir un autre dans la liste des chambres.",
+  "¿Dudas? Llámanos": "Des questions ? Appelez-nous"
 };

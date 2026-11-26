@@ -775,5 +775,15 @@ export default {
   "La salida debe ser posterior a la entrada.": "Het vertrek moet na de aankomst liggen.",
   "Como máximo 30 noches por reserva.": "Maximaal 30 nachten per boeking.",
   "La vuelta debe ser posterior a la ida.": "De terugvlucht moet na de heenvlucht liggen.",
-  "El origen y el destino deben ser distintos.": "Vertrek en bestemming moeten verschillend zijn."
+  "El origen y el destino deben ser distintos.": "Vertrek en bestemming moeten verschillend zijn.",
+  "¿Sin destino fijo? Dinos cuántos días libres tienes y tu presupuesto, y te enseñamos a dónde puedes ir.": "Nog geen vaste bestemming? Vertel ons hoeveel vrije dagen je hebt en je budget, en wij laten zien waar je heen kunt.",
+  "Más barato que Booking": "Goedkoper dan Booking",
+  "Ejemplo real: Madrid, del 11 al 13 de diciembre de 2026, 2 adultos, precio total de la estancia.": "Echt voorbeeld: Madrid, 11 tot 13 december 2026, 2 volwassenen, totaalprijs van het verblijf.",
+  "Hotel": "Hotel",
+  "Precios comprobados el 26-11-2026. Los precios cambian: compruébalo con tus fechas.": "Prijzen gecontroleerd op 26-11-2026. Prijzen veranderen: controleer ze voor jouw data.",
+  "🔒 Pago seguro con tarjeta, procesado por Stripe": "🔒 Veilig betalen met kaart, verwerkt door Stripe",
+  "✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)": "✓ Boekingen verzorgd door onze partner Nuitee (LiteAPI)",
+  "🔒 Pago seguro procesado por Stripe. En el extracto de tu tarjeta el cargo aparece a nombre de Nuitee, nuestro socio de reservas.": "🔒 Veilige betaling verwerkt door Stripe. Op je kaartafschrift staat de afschrijving op naam van Nuitee, onze boekingspartner.",
+  "Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.": "We stellen het tarief met gratis annulering voor: slechts {extra} meer dan het niet-restitueerbare ({cheapest}). Je kunt een ander kiezen in de kamerlijst.",
+  "¿Dudas? Llámanos": "Vragen? Bel ons"
 };

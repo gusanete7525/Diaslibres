@@ -42,11 +42,37 @@ const state = {
 };
 
 // Aggregate first-party actions, without cookies, visitor IDs, URLs or search text.
-function metric(event) {
-  if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+// Only people count: nothing is sent until there is a gesture (tap, click, key, wheel) or the page has been visible
+// for 3 s. Crawlers that render the page and leave never send anything; what happened before is sent then.
+const metricQueue = [];
+let metricsEngaged = false;
+function sendMetric(event) {
   fetch('/api/metrics', {method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event})}).catch(()=>{});
 }
-metric('page_view');
+function metric(event) {
+  if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || navigator.webdriver) return;
+  if (metricsEngaged) sendMetric(event); else metricQueue.push(event);
+}
+(() => {
+  const gestures = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+  let timer = null;
+  const engage = () => {
+    if (metricsEngaged) return;
+    metricsEngaged = true;
+    clearTimeout(timer);
+    gestures.forEach((g) => removeEventListener(g, engage, true));
+    document.removeEventListener('visibilitychange', arm);
+    sendMetric('page_view');
+    for (const e of metricQueue.splice(0)) sendMetric(e);
+  };
+  function arm() {
+    clearTimeout(timer);
+    if (document.visibilityState === 'visible') timer = setTimeout(engage, 3000);
+  }
+  gestures.forEach((g) => addEventListener(g, engage, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', arm);
+  arm();
+})();
 
 const results = $('#results');
 const filters = $('#filters');
@@ -159,8 +185,8 @@ function filterParams() {
 }
 
 let searchToken = 0;
-async function search() {
-  metric('search');
+async function search(how) {
+  metric(how === 'auto' ? 'auto_search' : 'user_search');
   const token = ++searchToken;
   recordSearch();
   if (state.view === 'flights') await configReady;
@@ -205,6 +231,11 @@ function renderKidAges() {
 }
 filters.kids.addEventListener('change', renderKidAges);
 
+// Nota sobre 10 con un decimal («9,1/10»). Las que no son fiables ya llegan sin nota desde el servidor.
+function ratingText(r) {
+  return `${Number(r).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/10`;
+}
+
 function guestsText(g) {
   if (!g) return '';
   const kids = g.children?.length || 0;
@@ -213,16 +244,31 @@ function guestsText(g) {
 }
 
 // ---------- Precios reales (LiteAPI): se cargan por semanas y rellenan el calendario ----------
+// Primero las noches pedidas (o los 2 primeros días si no hay fecha), con prioridad en el servidor: así el primer precio
+// sale en pocos segundos. Después, el resto del calendario por tandas de hasta 7 días, en segundo plano.
+function priceChunks(start, days, checkIn, nights) {
+  const at = checkIn ? diffDays(start, checkIn) : -1;
+  const first = at >= 0 && at < days ? [at, Math.min(days, at + Math.max(1, Math.min(7, nights || 1)))] : [0, Math.min(days, 2)];
+  const chunks = [{ off: first[0], len: first[1] - first[0], first: true }];
+  let run = null;
+  for (let i = 0; i < days; i++) {
+    if (i >= first[0] && i < first[1]) { run = null; continue; }
+    if (!run || run.len === 7) chunks.push((run = { off: i, len: 0 }));
+    run.len++;
+  }
+  return chunks;
+}
 async function loadLivePrices(token, list = state.data.results) {
   const { start, days } = state.data;
   const ids = list.map((h) => h.id).join(',');
-  for (let off = 0; off < days; off += 7) {
+  let loaded = 0;
+  for (const { off, len, first } of priceChunks(start, days, filters.checkIn.value, state.data.nights)) {
     if (token !== searchToken) return; // hay una búsqueda más nueva
     let res;
     try {
       const g = state.data.guests || {};
       const occ = `&adults=${g.adults || 2}${g.children?.length ? '&children=' + g.children.join(',') : ''}`;
-      res = await api(`/api/live/prices?ids=${encodeURIComponent(ids)}&start=${addDays(start, off)}&days=${Math.min(7, days - off)}${occ}${state.data.board ? '&board=' + state.data.board : ''}`);
+      res = await api(`/api/live/prices?ids=${encodeURIComponent(ids)}&start=${addDays(start, off)}&days=${len}${occ}${state.data.board ? '&board=' + state.data.board : ''}${first ? '&first=1' : ''}`);
     } catch (err) {
       if (token === searchToken) {
         toast(err.message);
@@ -247,7 +293,7 @@ async function loadLivePrices(token, list = state.data.results) {
       rerender(id);
     }
     updateHiddenNote();
-    const loaded = Math.min(days, off + 7);
+    loaded += len;
     const note = $('#livePending');
     if (note) note.textContent = loaded < days ? t('Cargando precios reales… {loaded}/{days} días', { loaded, days }) : '';
   }
@@ -650,7 +696,7 @@ function renderCard(item) {
       </div>`
     : `${item.origin === 'liteapi' ? '<button type="button" class="open-hotel" data-act="info" aria-label="' + esc(t('Ver fotos y detalles')) + '">' : ''}${item.photo ? `<img class="thumb photo" src="${esc(item.photo)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;thumb&quot;>🏨</div>'">` : `<div class="thumb">${item.image}</div>`}${item.origin === 'liteapi' ? '</button>' : ''}<div>
         <h3>${item.origin === 'liteapi' ? `<button type="button" class="link-title" data-act="info">${esc(item.name)}</button>` : esc(item.name)}</h3>
-        <div class="meta">${STAY_LABEL[item.stay] ? `<span class="stay-type">${t(STAY_LABEL[item.stay])}</span> · ` : ''}${item.stars ? `<span class="stars" aria-label="${t('{n} estrellas', { n: item.stars })}">${'★'.repeat(item.stars)}</span> · ` : ''}${esc(item.city)}, ${esc(item.country)}${item.rating ? ` · <span class="rating">${item.rating.toLocaleString(LOCALE)}</span>${item.reviewCount ? ` <span class="meta">(${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })})</span>` : ''}` : ''}</div>
+        <div class="meta">${STAY_LABEL[item.stay] ? `<span class="stay-type">${t(STAY_LABEL[item.stay])}</span> · ` : ''}${item.stars ? `<span class="stars" aria-label="${t('{n} estrellas', { n: item.stars })}">${'★'.repeat(item.stars)}</span> · ` : ''}${esc(item.city)}, ${esc(item.country)}${item.rating ? ` · <span class="rating">${ratingText(item.rating)}</span>${item.reviewCount ? ` <span class="meta">(${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })})</span>` : ''}` : ''}</div>
         ${item.address ? `<div class="meta">📍 ${mapLink(item, item.address)}${item.website ? ` · <a href="${esc(item.website)}" target="_blank" rel="noopener noreferrer">${t('Web oficial')} ↗</a>` : ''}</div>` : ''}
         <div class="tags">${item.origin === 'osm' ? `<a class="tag osm" href="${esc(item.source)}" target="_blank" rel="noopener noreferrer" title="${t('Ficha en OpenStreetMap')}">🗺️ OpenStreetMap</a>` : ''}${item.origin === 'ai' ? `<span class="tag osm" title="${t('Datos sugeridos por IA: compruébalos antes de viajar')}">✨ ${t('Sugerido por IA')}</span>` : ''}${item.tags.map((x) => `<span class="tag">${esc(t(x))}</span>`).join('')}${(item.facilities || []).map((k) => facilityInfo()[k]).filter(Boolean).map((f) => `<span class="tag fac" title="${esc(t(f.label))}">${f.icon} ${esc(t(f.label))}</span>`).join('')}</div>
       </div>`;
@@ -719,7 +765,7 @@ function renderHotelCard(el, item, ui) {
     <div class="hotel-media">${live ? `<button type="button" class="open-hotel" data-act="info" aria-label="${esc(t('Ver fotos y detalles'))}">${photo}</button>` : photo}${badge ? `<span class="deal-badge">${badge}</span>` : ''}</div>
     <div class="hotel-info">
       <h3>${live ? `<button type="button" class="link-title" data-act="info">${esc(item.name)}</button>` : esc(item.name)}${item.stars ? ` <span class="stars" aria-label="${t('{n} estrellas', { n: item.stars })}">${'★'.repeat(item.stars)}</span>` : ''}</h3>
-      <div class="meta">${STAY_LABEL[item.stay] ? `<span class="stay-type">${t(STAY_LABEL[item.stay])}</span> · ` : ''}${item.rating ? `<span class="rating">${item.rating.toLocaleString(LOCALE)}</span>${item.reviewCount ? ` ${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })}` : ''}` : `${esc(item.city)}, ${esc(item.country)}`}</div>
+      <div class="meta">${STAY_LABEL[item.stay] ? `<span class="stay-type">${t(STAY_LABEL[item.stay])}</span> · ` : ''}${item.rating ? `<span class="rating">${ratingText(item.rating)}</span>${item.reviewCount ? ` ${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })}` : ''}` : `${esc(item.city)}, ${esc(item.country)}`}</div>
       <div class="meta">📍 ${item.address ? mapLink(item, item.address) : `${esc(item.city)}, ${esc(item.country)}`}${item.website ? ` · <a href="${esc(item.website)}" target="_blank" rel="noopener noreferrer">${t('Web oficial')} ↗</a>` : ''}</div>
       ${item.tags.length || item.origin !== 'liteapi' ? `<div class="tags">${item.origin === 'osm' ? `<a class="tag osm" href="${esc(item.source)}" target="_blank" rel="noopener noreferrer" title="${t('Ficha en OpenStreetMap')}">🗺️ OpenStreetMap</a>` : ''}${item.origin === 'ai' ? `<span class="tag osm" title="${t('Datos sugeridos por IA: compruébalos antes de viajar')}">✨ ${t('Sugerido por IA')}</span>` : ''}${item.tags.map((x) => `<span class="tag">${esc(t(x))}</span>`).join('')}</div>` : ''}
       ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
@@ -995,7 +1041,7 @@ async function openHotel(item) {
     const d = await hotelDetails(item.id);
     const times = [d.checkin ? t('Entrada desde las {time}', { time: d.checkin }) : '', d.checkout ? t('Salida hasta las {time}', { time: d.checkout }) : ''].filter(Boolean).join(' · ');
     body.innerHTML = `<h2>${esc(d.name)}</h2>
-      <p class="meta">${STAY_LABEL[item.stay] ? esc(t(STAY_LABEL[item.stay])) + ' · ' : ''}${item.stars ? '★'.repeat(item.stars) + ' · ' : ''}${mapLink({ ...item, ...(d.location || {}) }, d.address || item.address || item.city)}${item.rating ? ` · ${item.rating.toLocaleString(LOCALE)}/10` : ''}</p>
+      <p class="meta">${STAY_LABEL[item.stay] ? esc(t(STAY_LABEL[item.stay])) + ' · ' : ''}${item.stars ? '★'.repeat(item.stars) + ' · ' : ''}${mapLink({ ...item, ...(d.location || {}) }, d.address || item.address || item.city)}${item.rating ? ` · ${ratingText(item.rating)}` : ''}</p>
       ${gallery(d.photos)}
       ${times ? `<p class="meta">🕑 ${esc(times)}</p>` : ''}
       ${paragraphs(d.description)}
@@ -1067,7 +1113,11 @@ function showOffer(q) {
   // Tasas que no van en el total y se pagan en el hotel (p. ej. tasa turística).
   if (q.payAtHotel?.length) extra.textContent += ' · ' + t('además, a pagar en el hotel: {list}', { list: payAtHotelText(q.payAtHotel) });
   if (q.promotion) extra.insertAdjacentHTML('beforeend', promotionHtml(q.promotion));
-  extra.hidden = !q.roomName && !q.promotion && !q.payAtHotel?.length;
+  // Tarifa reembolsable elegida por defecto porque cuesta poco más: se dice cuánto más.
+  if (q.refundablePick && q.refundable) {
+    extra.insertAdjacentHTML('beforeend', `<span class="refundable-pick" style="display:block">${esc(t('Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.', { extra: eur2(q.refundablePick.extra), cheapest: eur2(q.refundablePick.cheapestTotal) }))}</span>`);
+  }
+  extra.hidden = !q.roomName && !q.promotion && !q.payAtHotel?.length && !q.refundablePick;
 }
 function promotionHtml(p) {
   if (!p || p.currency !== 'EUR' || !(p.originalTotal > p.total) || !(p.savings > 0)) return '';
@@ -2066,6 +2116,15 @@ const configReady = api('/api/config').then((config) => {
   state.config = config;
   if (config.liveFlights) document.body.dataset.liveFlights = '1';
   if (config.flights === false) $('.search-modes [data-mode="flights"]').hidden = true;
+  // Teléfono / WhatsApp de atención: solo si están configurados en el servidor.
+  const contact = $('#trustContact');
+  if (contact && (config.support?.phone || config.support?.whatsapp)) {
+    const links = [];
+    if (config.support.phone) links.push(`<a href="tel:${esc(config.support.phone.replace(/[^+d]/g, ''))}">☎ ${esc(config.support.phone)}</a>`);
+    if (config.support.whatsapp) links.push(`<a href="https://wa.me/${esc(config.support.whatsapp.replace(/D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>`);
+    contact.innerHTML = `${esc(t('¿Dudas? Llámanos'))}: ${links.join(' · ')}`;
+    contact.hidden = false;
+  }
   if (config.facilities) renderFacilityList();
   // Sin vuelos (datos reales de hoteles y vuelos apagados): fuera la pestaña y el ejemplo de vuelos.
   if (config.flights === false) {
@@ -2124,7 +2183,7 @@ filters.checkIn.max = addDays(filters.checkIn.min, 330);
   const hub = document.body.dataset.hub;
   if (state.view === 'hotels') {
     setView(start);
-    if (!hub) search();
+    if (!hub) search('auto');
     else if (hub === 'whereTo') $('#aiQuery')?.focus({ preventScroll: true });
   }
 })();

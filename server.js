@@ -19,7 +19,7 @@ import { createSuggester } from './src/suggest.js';
 import { OsmHotels } from './src/osm.js';
 import { Mailer } from './src/mail.js';
 import { Accounts, COOKIE, publicUser, mergeHistory } from './src/accounts.js';
-import { METRIC_EVENTS, metricsHtml } from './src/metrics.js';
+import { METRIC_EVENTS, metricsHtml, countsAsPerson, parseExcludedIps } from './src/metrics.js';
 import { recommend } from './src/recommend.js';
 import { railOption, railFrom, railBookUrl, DOOR_FLIGHT } from './src/rail.js';
 import { LiteApi, LiteApiError, PriceChangedError, PaymentPendingError, occupancy, FACILITIES, BOARDS, STAY_TYPES } from './src/liteapi.js';
@@ -113,7 +113,7 @@ export function createApp({
     if (req.get('sec-fetch-site') === 'cross-site' || (origin && origin !== new URL(siteUrl(req)).origin)) return res.sendStatus(403);
     const event = req.body?.event;
     if (!METRIC_EVENTS.includes(event) || Object.keys(req.body || {}).some(k=>k !== 'event')) return res.sendStatus(400);
-    if (/bot|crawler|spider|headless/i.test(req.get('user-agent') || '')) return res.sendStatus(204);
+    if (!countsAsPerson({ ip: req.ip, userAgent: req.get('user-agent'), excluded: parseExcludedIps(process.env.METRICS_EXCLUDE_IPS) })) return res.sendStatus(204);
     try { await store.recordMetric(new Date().toISOString().slice(0,10),event); }
     catch { console.error('[metrics] No se pudo guardar el contador'); return res.sendStatus(503); }
     res.sendStatus(204);
@@ -137,7 +137,14 @@ export function createApp({
   // Los avisos de index.html están escritos para el modo demostración. Con LiteAPI se entregan ya
   // los del modo real, para que buscadores y visitantes sin JavaScript no lean «precios simulados».
   let liveHtml;
-  const pageHtml = () => {
+  // Cloudflare Web Analytics (sin cookies): solo si hay CF_BEACON_TOKEN; sin él no se carga nada de fuera.
+  const withBeacon = (html) => {
+    const token = String(process.env.CF_BEACON_TOKEN || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) return html;
+    return html.replace('</body>', `  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>\n</body>`);
+  };
+  const pageHtml = () => withBeacon(basePageHtml());
+  const basePageHtml = () => {
     if (!live) return indexHtml;
     if (liveHtml) return liveHtml;
     const footer = ['Precios y disponibilidad en tiempo real.', live.sandbox ? 'Entorno de pruebas: las reservas son de prueba y no se cobran.' : '', liveFlights ? '' : 'Los vuelos son simulados.'].filter(Boolean).join(' ');
@@ -160,7 +167,18 @@ export function createApp({
   const statsQueue = [];
   const statsLoaded = Promise.resolve(store.kvList?.('seo:') || []).then((rows) => {
     // Los datos de antes de quitar de los «mejor valorados» los alojamientos de otra ciudad se vuelven a calcular.
-    for (const [k, v] of rows) if (v?.stay && v.geoVersion === 3) seoStats.set(k.slice(4), v);
+    // Los de antes de las notas comprobadas (versión 3) pierden los «10» exactos de LiteAPI, que no eran fiables, y se
+    // vuelven a calcular poco a poco.
+    const noTens = (l) => (Array.isArray(l) ? l.filter((h) => !(Number(h?.rating) >= 9.95)) : l);
+    for (const [k, v] of rows) {
+      if (!v?.stay || !(v.geoVersion >= 3)) continue;
+      if (v.geoVersion === 3) {
+        v.top = noTens(v.top);
+        for (const fs of Object.values(v.filters || {})) if (fs) fs.top = noTens(fs.top);
+        v.at = 0;
+      }
+      seoStats.set(k.slice(4), v);
+    }
   }).catch((err) => console.error('[seo]', err.message));
   // Pide los datos de una ciudad (las que se visitan van primero).
   // Los datos sin foto de portada (de antes de «Para ti») se renuevan poco a poco.
@@ -179,7 +197,7 @@ export function createApp({
     statsBusy = true;
     try {
       const hotels = await live.hotels(city.es, { keep: false, country: city.country, priority: 'background' });
-      const s = { ...cityStats(hotels), geoVersion: 3, country: city.country };
+      const s = { ...cityStats(hotels), geoVersion: 4, country: city.country };
       seoStats.set(cityKey(city), s);
       await store.kvSet?.('seo:' + cityKey(city), s);
     } catch (err) {
@@ -360,7 +378,7 @@ export function createApp({
     const good = (h) => (h.rating || 0) >= 8 && (h.reviewCount || 0) >= 50;
     // Solo hoteles de la propia ciudad (no de pueblos de alrededor como Swords o Schönefeld), si hay bastantes.
     const plain = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    const inCity = (l, c) => { const k = plain(c).slice(0, 3); const own = l.filter((h) => plain(h.city).startsWith(k)); return own.length >= 5 ? own : l; };
+    const inCity = (l, c) => { const k = plain(c).slice(0, 3); const own = l.filter((h) => plain(h.cityRaw || h.city).startsWith(k)); return own.length >= 5 ? own : l; };
     const tops = lists.map((l, i) => [...inCity(l, cities[i])].sort((a, b) => good(b) - good(a) || (b.rating || 0) - (a.rating || 0) || (b.reviewCount || 0) - (a.reviewCount || 0)).slice(0, 10));
     const out = [];
     for (let i = 0; i < 10; i++) for (const t of tops) if (t[i]) out.push(t[i]);
@@ -418,7 +436,7 @@ export function createApp({
     const start = isISODate(req.query.start) && req.query.start >= todayISO() ? req.query.start : todayISO();
     const days = Math.max(1, Math.min(7, Number(req.query.days) || 7));
     try {
-      res.json({ start, days, prices: await live.nightlyPrices(ids, start, days, { adults: req.query.adults, children: req.query.children }, req.query.board) });
+      res.json({ start, days, prices: await live.nightlyPrices(ids, start, days, { adults: req.query.adults, children: req.query.children }, req.query.board, { first: req.query.first === '1' }) });
     } catch (err) {
       console.error('[liteapi]', err.message);
       res.status(502).json({ error: 'No se pudieron consultar los precios. Inténtalo de nuevo.' });
@@ -774,6 +792,8 @@ export function createApp({
     liveFlights, flights: liveFlights || !live, sandbox: live?.sandbox ?? null,
     facilities: Object.fromEntries(Object.entries(FACILITIES).map(([k, f]) => [k, { label: f.label, icon: f.icon }])),
     boards: BOARDS,
+    // Atención al cliente: SUPPORT_PHONE y SUPPORT_WHATSAPP (vacíos = no se enseña nada).
+    support: { phone: String(process.env.SUPPORT_PHONE || '').trim().slice(0, 30) || null, whatsapp: String(process.env.SUPPORT_WHATSAPP || '').trim().slice(0, 30) || null },
   }));
   app.get('/api/health', (_req, res) => res.json({ ok: true, live: !!live, sandbox: live?.sandbox ?? null, storage: store instanceof PgBookingStore ? 'postgres' : 'file', payment: live ? livePayment : null, flights: liveFlights, lastLiteApiError: live?.lastError ?? null, mail: mailer?.status ?? null }));
 
@@ -792,7 +812,7 @@ export function createApp({
     const body = req.body || {};
     if (isLive(body.itemId)) {
       try {
-        const q = await live.quote(body);
+        const q = await live.quote({ ...body, preferRefundable: true });
         const { item, offerId, ...rest } = q;
         return res.json(rest);
       } catch (err) {

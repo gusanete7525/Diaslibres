@@ -16,9 +16,23 @@ const MAX_FLIGHTS = 20;
 const BACKGROUND_MAX_WAIT = 3000; // ms que espera como mucho una petición de fondo
 const OFFER_TTL = 30 * 60 * 1000; // las ofertas de vuelo caducan pronto
 const SEARCH_TTL = 8 * 60 * 1000; // las ofertas de LiteAPI caducan a los ~10 minutos
-const CONCURRENCY = 3; // el entorno de pruebas responde 429 con más peticiones a la vez
+// Peticiones a la vez: el entorno de pruebas responde 429 con más de 3; con la clave real se admiten más
+// (LITEAPI_CONCURRENCY; por defecto 6). Un 429 se reintenta igualmente.
+const CONCURRENCY_SANDBOX = 3;
+const CONCURRENCY_LIVE = Math.max(1, Math.min(12, Number(process.env.LITEAPI_CONCURRENCY) || 6));
 // Una petición colgada no puede ocupar para siempre uno de esos 3 huecos.
 const REQUEST_TIMEOUT = 25000;
+// Valoraciones. La nota global de LiteAPI sale a veces con 10 exacto en hoteles con miles de opiniones (UMusic Madrid:
+// 10 con 4.909 opiniones; sus 200 opiniones recientes dan 9,1 y Booking 9,0). Un 10 exacto se toma por no fiable:
+// se calcula la media de las opiniones recientes y, mientras tanto (o si no hay bastantes), no se enseña ninguna nota.
+const RATING_SUSPECT = 9.95;
+const MIN_REVIEWS = 10;
+const REVIEWS_SAMPLE = 200;
+const REVIEWS_TTL = 14 * DAY;
+const round1 = (x) => Math.round(x * 10) / 10;
+// Tarifa reembolsable por defecto si cuesta como mucho esto más que la no reembolsable más barata.
+const REFUNDABLE_MAX_EXTRA = 15;
+const REFUNDABLE_MAX_SHARE = 0.05;
 
 const norm = (s) =>
   String(s ?? '')
@@ -26,6 +40,13 @@ const norm = (s) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .trim();
+// LiteAPI da la ciudad en inglés («Lisbon»): se enseña en el idioma de la página si es uno de nuestros destinos.
+const CITY_NAMES = new Map();
+for (const c of CITIES) for (const l of ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl']) {
+  const k = `${norm(c[l])}|${c.country}`;
+  if (c[l] && !CITY_NAMES.has(k)) CITY_NAMES.set(k, c);
+}
+export const localCity = (name, country, lang = 'es') => CITY_NAMES.get(`${norm(name)}|${String(country || '').toUpperCase()}`)?.[lang] || name || '';
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Nombre del país en el idioma de la web.
@@ -148,6 +169,7 @@ export class LiteApi {
     this.lastError = null; // último error de LiteAPI (sin la clave), para /api/health
     this.fetch = fetchImpl;
     this.sandbox = key.startsWith('sand_');
+    this.concurrency = this.sandbox ? CONCURRENCY_SANDBOX : CONCURRENCY_LIVE;
     this.active = 0;
     this.waiting = [];
     this.background = []; // escapadas y datos para buscadores: solo cuando no espera nadie más
@@ -158,6 +180,9 @@ export class LiteApi {
     this.prices = new Map(); // `${liteId}|${fecha}` -> { at, price }
     this.offers = new Map(); // offerId de vuelo -> { at, trip }
     this.flightSearches = new Map(); // ruta|fecha|vuelta|adultos -> { at, promise }
+    this.reviewScores = new Map(); // liteId -> { at, score|null, count }
+    this.reviewQueue = []; // liteIds con un 10 exacto pendientes de comprobar con sus opiniones
+    this.reviewBusy = false;
   }
 
   // ---------- Peticiones con límite de concurrencia y reintentos en 429 ----------
@@ -167,7 +192,7 @@ export class LiteApi {
   // Las de fondo ('background': escapadas de la portada, datos para buscadores) van
   // detrás de todo: si no, cada visita a la portada dejaba sin precios a las fichas.
   async #slot(priority) {
-    if (this.active < CONCURRENCY) return void this.active++;
+    if (this.active < this.concurrency) return void this.active++;
     await new Promise((r) => (priority === 'background' ? this.background.push({ r, at: Date.now() }) : priority ? this.waiting.unshift(r) : this.waiting.push(r)));
     this.active++;
   }
@@ -275,7 +300,8 @@ export class LiteApi {
       id: 'lite-' + h.id,
       liteId: h.id,
       name: h.name,
-      city: h.city || '',
+      city: localCity(h.city, h.country, lang),
+      cityRaw: h.city || '',
       country: countryName(h.country, lang),
       stars,
       address: [h.address, [h.zip, h.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
@@ -283,8 +309,8 @@ export class LiteApi {
       lat: Number.isFinite(h.latitude) ? h.latitude : null,
       lng: Number.isFinite(h.longitude) ? h.longitude : null,
       photo: /^https:\/\//.test(h.thumbnail || h.main_photo || '') ? h.thumbnail || h.main_photo : null,
-      rating: typeof h.rating === 'number' && h.rating > 0 ? h.rating : null,
-      reviewCount: h.reviewCount || null,
+      rating: this.#rating(h),
+      reviewCount: Number(h.reviewCount) > 0 ? Math.round(Number(h.reviewCount)) : null,
       tags,
       facilities,
       stay,
@@ -304,16 +330,62 @@ export class LiteApi {
     return this.hotelsById.get(id) || null;
   }
 
+  // Nota sobre 10 que se puede enseñar, o null (sin nota, pocas opiniones o un 10 aún sin comprobar).
+  #rating(h) {
+    const raw = typeof h.rating === 'number' && h.rating > 0 && h.rating <= 10 ? h.rating : null;
+    if (!raw || !(Number(h.reviewCount) >= MIN_REVIEWS)) return null;
+    if (raw < RATING_SUSPECT) return round1(raw);
+    const hit = this.reviewScores.get(h.id);
+    if (hit && Date.now() - hit.at < REVIEWS_TTL) return hit.score;
+    this.#checkReviews(h.id);
+    return null;
+  }
+
+  // Media de las opiniones recientes de un hotel (en segundo plano, de una en una).
+  #checkReviews(liteId) {
+    if (!liteId || this.reviewQueue.includes(liteId)) return;
+    this.reviewQueue.push(liteId);
+    if (this.reviewQueue.length > 500) this.reviewQueue.shift();
+    this.#nextReviews();
+  }
+
+  async #nextReviews() {
+    if (this.reviewBusy) return;
+    const liteId = this.reviewQueue.shift();
+    if (!liteId) return;
+    this.reviewBusy = true;
+    try {
+      const { data = [] } = await this.#request('GET', `${API}/data/reviews?hotelId=${encodeURIComponent(liteId)}&limit=${REVIEWS_SAMPLE}`, null, { priority: 'background' });
+      const scores = (Array.isArray(data) ? data : []).map((r) => r?.averageScore).filter((x) => typeof x === 'number' && x > 0 && x <= 10);
+      const score = scores.length >= MIN_REVIEWS ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+      this.reviewScores.set(liteId, { at: Date.now(), score, count: scores.length });
+      if (this.reviewScores.size > 20000) this.reviewScores.delete(this.reviewScores.keys().next().value);
+      const hotel = this.hotelsById.get('lite-' + liteId);
+      if (hotel) hotel.rating = score;
+    } catch {
+      // Sin respuesta: se queda sin nota; se vuelve a intentar la próxima vez que aparezca el hotel.
+    } finally {
+      this.reviewBusy = false;
+      if (this.reviewQueue.length) setTimeout(() => this.#nextReviews(), 50).unref?.();
+    }
+  }
+
+  // Para las pruebas: espera a que se hayan comprobado las opiniones pendientes.
+  async settleReviews() {
+    while (this.reviewBusy || this.reviewQueue.length) await sleep(10);
+  }
+
   // ---------- Precio de cada noche (estancia de 1 noche, 2 adultos) ----------
 
   // Devuelve { [idInterno]: [{ date, price|null, available }] } para `days` noches desde `start`.
-  async nightlyPrices(ids, start, days, guests = {}, board = null) {
+  // first: las noches que ha pedido la persona; pasan delante del resto del calendario.
+  async nightlyPrices(ids, start, days, guests = {}, board = null, { first = false } = {}) {
     const hotels = ids.map((id) => this.hotelsById.get(id)).filter(Boolean);
     const dates = Array.from({ length: days }, (_, i) => addDays(start, i));
     const occ = occupancy(guests);
     board = boardOf(board);
     const k = occKey(occ) + (board ? '|' + board : '');
-    await Promise.all(dates.map((d) => this.#pricesForNight(hotels, d, occ, board)));
+    await Promise.all(dates.map((d) => this.#pricesForNight(hotels, d, occ, board, first)));
     const out = {};
     for (const h of hotels) {
       out[h.id] = dates.map((date) => {
@@ -324,7 +396,7 @@ export class LiteApi {
     return out;
   }
 
-  async #pricesForNight(hotels, date, occ, board = null) {
+  async #pricesForNight(hotels, date, occ, board = null, priority = false) {
     const k = occKey(occ) + (board ? '|' + board : '');
     const now = Date.now();
     const missing = hotels.filter((h) => {
@@ -344,13 +416,13 @@ export class LiteApi {
     let found;
     if (board) {
       // min-rates no filtra por régimen: con régimen se piden las tarifas y se toma la más barata.
-      const { data = [] } = await this.#request('POST', `${API}/hotels/rates`, { ...body, boardType: board }, { priority: false }).catch(noAvailability);
+      const { data = [] } = await this.#request('POST', `${API}/hotels/rates`, { ...body, boardType: board }, { priority }).catch(noAvailability);
       found = new Map(data.map((r) => {
         const prices = (r.roomTypes || []).map((o) => o.offerRetailRate?.amount).filter((x) => typeof x === 'number');
         return [r.hotelId, prices.length ? Math.min(...prices) : null];
       }));
     } else {
-      const { data = [] } = await this.#request('POST', `${API}/hotels/min-rates`, body, { priority: false }).catch(noAvailability);
+      const { data = [] } = await this.#request('POST', `${API}/hotels/min-rates`, body, { priority }).catch(noAvailability);
       found = new Map(data.map((r) => [r.hotelId, r.price]));
     }
     for (const h of missing) {
@@ -364,7 +436,9 @@ export class LiteApi {
 
   // Presupuesto de una estancia: todas las habitaciones disponibles (la más barata de cada
   // tipo, régimen y cancelación) y la elegida (room = su clave; si no, la más barata).
-  async quote({ itemId, checkIn, checkOut, units = 1, adults, children, board, room, priority = true }) {
+  // preferRefundable (presupuesto de la reserva, sin habitación elegida): si la tarifa con cancelación gratuita cuesta
+  // poco más que la más barata no reembolsable (hasta 15 € o un 5 %), se elige esa y se dice la diferencia.
+  async quote({ itemId, checkIn, checkOut, units = 1, adults, children, board, room, priority = true, preferRefundable = false }) {
     const hotel = this.hotelsById.get(itemId);
     if (!hotel) throw new LiteApiError('Hotel no encontrado. Vuelve a buscar la ciudad.');
     const rooms = Math.max(1, Math.min(4, Number(units) || 1));
@@ -416,8 +490,21 @@ export class LiteApi {
         ? `No quedan habitaciones con ${BOARDS[board].toLowerCase()} para esas fechas. Prueba otros días u otro régimen.`
         : 'Ya no quedan habitaciones para esas fechas. Elige otros días.');
     }
-    const chosen = room ? offers.find((o) => o.key === room) : offers[0];
+    let chosen = room ? offers.find((o) => o.key === room) : offers[0];
     if (!chosen) throw new LiteApiError('Esa habitación ya no está disponible. Elige otra.');
+    let refundablePick = null;
+    if (!room && preferRefundable && !chosen.refundable) {
+      const cheapest = chosen;
+      const limit = Math.max(REFUNDABLE_MAX_EXTRA, cheapest.total * REFUNDABLE_MAX_SHARE);
+      const same = (o) => o.roomName === cheapest.roomName && o.board === cheapest.board;
+      const pick = offers
+        .filter((o) => o.refundable && o.total - cheapest.total <= limit + 1e-9)
+        .sort((a, b) => same(b) - same(a) || a.total - b.total)[0];
+      if (pick) {
+        chosen = pick;
+        refundablePick = { extra: Math.round((pick.total - cheapest.total) * 100) / 100, cheapestTotal: cheapest.total };
+      }
+    }
     return {
       item: hotel,
       offerId: chosen.offerId,
@@ -431,6 +518,7 @@ export class LiteApi {
       refundable: chosen.refundable,
       freeCancellationUntil: chosen.freeCancellationUntil,
       payAtHotel: chosen.payAtHotel,
+      refundablePick,
       offers: offers.map(({ offerId, ...o }) => o),
     };
   }
