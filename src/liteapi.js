@@ -171,8 +171,10 @@ export class LiteApi {
     this.sandbox = key.startsWith('sand_');
     this.concurrency = this.sandbox ? CONCURRENCY_SANDBOX : CONCURRENCY_LIVE;
     this.active = 0;
-    this.waiting = [];
-    this.background = []; // escapadas y datos para buscadores: solo cuando no espera nadie más
+    // Colas: high (buscar, presupuesto, reserva y las noches que ha pedido la persona), normal (resto del calendario)
+    // y background (escapadas, datos para buscadores, opiniones). Siempre queda 1 hueco solo para high y otro más
+    // que no usa background: así el primer precio no espera detrás de las tareas de fondo.
+    this.queues = { high: [], normal: [], background: [] };
     this.places = new Map(); // ciudad -> { at, value }
     this.hotelLists = new Map();
     this.details = new Map(); // fichas de hotel (fotos, habitaciones)
@@ -192,18 +194,34 @@ export class LiteApi {
   // Las de fondo ('background': escapadas de la portada, datos para buscadores) van
   // detrás de todo: si no, cada visita a la portada dejaba sin precios a las fichas.
   async #slot(priority) {
-    if (this.active < this.concurrency) return void this.active++;
-    await new Promise((r) => (priority === 'background' ? this.background.push({ r, at: Date.now() }) : priority ? this.waiting.unshift(r) : this.waiting.push(r)));
-    this.active++;
+    const kind = priority === 'background' ? 'background' : priority ? 'high' : 'normal';
+    await new Promise((r) => {
+      this.queues[kind].push({ r, at: Date.now() });
+      this.#pump();
+    });
   }
 
   // Una de fondo que ya lleva BACKGROUND_MAX_WAIT esperando pasa delante, para que
   // la portada no se quede sin escapadas mientras haya precios del calendario en cola.
   #release() {
     this.active--;
-    const old = this.background.length && Date.now() - this.background[0].at >= BACKGROUND_MAX_WAIT;
-    if (old || !this.waiting.length) return void this.background.shift()?.r();
-    this.waiting.shift()();
+    this.#pump();
+  }
+
+  #pump() {
+    const c = this.concurrency;
+    const { high, normal, background } = this.queues;
+    for (;;) {
+      const old = background.length && Date.now() - background[0].at >= BACKGROUND_MAX_WAIT;
+      let next = null;
+      if (high.length && this.active < c) next = high;
+      else if (old && this.active < Math.max(1, c - 1)) next = background;
+      else if (normal.length && this.active < Math.max(1, c - 1)) next = normal;
+      else if (background.length && this.active < Math.max(1, c - 2)) next = background;
+      if (!next) return;
+      this.active++;
+      next.shift().r();
+    }
   }
 
   async #request(method, url, body, { priority = true } = {}) {
@@ -412,7 +430,8 @@ export class LiteApi {
       occupancies: [occ],
       currency: 'EUR',
       guestNationality: 'ES',
-      timeout: 6,
+      // Con 3 s LiteAPI da los mismos precios que con 6 en la mitad de tiempo (medido el 26-11-2026).
+      timeout: priority === true ? 3 : 4,
     };
     let found;
     if (board) {

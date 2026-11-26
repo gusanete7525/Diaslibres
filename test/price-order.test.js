@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 // El calendario del navegador pide primero las noches de la búsqueda y luego el resto, sin repetir días.
 const src = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-const body = src.match(/function priceChunks\([\s\S]*?\n}\n/)[0];
+const body = src.match(/function priceChunks\([\s\S]*?\r?\n}\r?\n/)[0];
 const diffDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const priceChunks = new Function('diffDays', `${body}; return priceChunks;`)(diffDays);
 
