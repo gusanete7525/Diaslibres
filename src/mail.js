@@ -13,33 +13,57 @@ const day = (iso, lang = 'es') =>
   iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 
 export class Mailer {
-  constructor({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM, admin = process.env.ADMIN_EMAIL, fetchImpl = globalThis.fetch } = {}) {
+  constructor({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM, replyTo = process.env.MAIL_REPLY_TO, admin = process.env.ADMIN_EMAIL, fetchImpl = globalThis.fetch } = {}) {
     this.apiKey = String(apiKey || '').trim();
     this.admin = String(admin || '').trim();
     this.from = from || 'DíasLibres <onboarding@resend.dev>';
+    // Dirección donde llegan las respuestas de los clientes (p. ej. un buzón real si el remitente no lo tiene).
+    this.replyTo = String(replyTo || '').trim();
     this.fetch = fetchImpl;
     this.lastError = null; // último error de Resend (sin la clave), para /api/health
   }
 
   // Estado para /api/health: si está activo, con qué remitente y el último fallo.
   get status() {
-    return { enabled: this.enabled, from: this.from, admin: !!this.admin, lastError: this.lastError };
+    return { enabled: this.enabled, via: this.smtp ? 'smtp' : (this.apiKey ? 'resend' : null), from: this.smtp ? this.smtp.from : this.from, replyTo: this.replyTo || null, admin: !!this.admin, lastError: this.lastError };
   }
 
   get enabled() {
-    return !!this.apiKey;
+    return !!this.apiKey || !!this.smtp;
+  }
+
+  // Envío por SMTP (p. ej. el buzón reservas@diaslibre.com de mailcow) si están SMTP_USER y SMTP_PASS;
+  // si no, Resend. Así los correos salen del buzón real y quedan en su servidor.
+  get smtp() {
+    const user = String(process.env.SMTP_USER || '').trim();
+    const pass = String(process.env.SMTP_PASS || '');
+    if (!user || !pass) return null;
+    const name = String(process.env.MAIL_FROM_NAME || 'DíasLibres').trim();
+    return { host: process.env.SMTP_HOST || 'mail.gusansoft.com', port: Number(process.env.SMTP_PORT || 587), user, pass, from: `${name} <${user}>` };
+  }
+
+  async #sendSmtp(to, subject, html) {
+    const smtp = this.smtp;
+    const { default: nodemailer } = await import('nodemailer');
+    this.transport ??= nodemailer.createTransport({ host: smtp.host, port: smtp.port, secure: smtp.port === 465, requireTLS: smtp.port !== 465, auth: { user: smtp.user, pass: smtp.pass } });
+    await this.transport.sendMail({ from: smtp.from, to, subject, html, ...(this.replyTo ? { replyTo: this.replyTo } : {}) });
   }
 
   async #send(to, subject, html) {
     if (!this.enabled) {
-      console.warn('[email] RESEND_API_KEY no está configurada: no se envía el email a', to);
+      console.warn('[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a', to);
       return { sent: false };
     }
     try {
+      if (this.smtp) {
+        await this.#sendSmtp(to, subject, html);
+        this.lastError = null;
+        return { sent: true };
+      }
       const res = await this.fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: this.from, to: [to], subject, html }),
+        body: JSON.stringify({ from: this.from, to: [to], subject, html, ...(this.replyTo ? { reply_to: this.replyTo } : {}) }),
       });
       if (!res.ok) {
         let msg = `Resend respondió ${res.status}: ${(await res.text()).slice(0, 200)}`;
