@@ -369,7 +369,6 @@ export function homePage(lang, noindex, day = todayISO()) {
     description: tr(lang, 'Dinos cuántos días tienes libres y tu presupuesto. Descubre destinos con fechas flexibles y compara el total del alojamiento antes de reservar.'),
     noindex,
     homeCampaign: { christmas, blackFriday },
-    image: christmas ? { path: '/img/navidad-2026.jpg', width: 1200, height: 600 } : undefined,
   };
 }
 
@@ -468,7 +467,7 @@ function popular(lang) {
 }
 
 // Inserta en index.html (traducido) los datos de la página.
-export function renderPage(html, page, { site, verification, lang = 'es' } = {}) {
+export function renderPage(html, page, { site, verification, facebookAppId, lang = 'es' } = {}) {
   const key = page.key || { type: 'home' };
   const url = site + urlOf(lang, key);
   // Versiones en otros idiomas (no para destinos inventados: su nombre no se traduce).
@@ -504,6 +503,7 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
     page.noindex || !alternates.length ? '' : `<link rel="alternate" hreflang="x-default" href="${esc(alternates[0][1])}" />`,
     page.noindex ? '<meta name="robots" content="noindex" />' : '',
     verification ? `<meta name="google-site-verification" content="${esc(verification)}" />` : '',
+    typeof facebookAppId === 'string' && /^\d+$/.test(facebookAppId) ? `<meta property="fb:app_id" content="${facebookAppId}" />` : '',
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="DíasLibres" />`,
     `<meta property="og:locale" content="${LANGS[lang].og}" />`,
@@ -549,10 +549,7 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
   } else if (page.homeCampaign?.christmas) {
     out = out.replace(/<img src="\/img\/hero\.jpg"[^>]*>/, '<img src="/img/navidad-2026.jpg" width="1200" height="600" alt="" fetchpriority="high" />');
     if (lang === 'es') {
-      out = out
-        .replace(/<h1>[\s\S]*?<\/h1>/, '<h1>Viajes de Navidad y escapadas a la nieve</h1>')
-        .replace(/<p class="sub"[^>]*>[^<]*<\/p>/, '<p class="sub">Compara hoteles y vuelos para estas fiestas, en España y en el extranjero.</p>')
-        .replace('<div class="quick-search">', () => `${homePromotionCards(page.homeCampaign.blackFriday)}<div class="quick-search">`);
+      out = out.replace('<div class="quick-search">', () => `${homePromotionCards(page.homeCampaign.blackFriday)}<div class="quick-search">`);
     }
   }
   if (page.homeCampaign) {
@@ -561,8 +558,8 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
       .replace(/(<figure class="hero-visual">[\s\S]*?<\/figure>)([\s\S]*?)(<section id="escapeFeatured"[\s\S]*?<\/section>)/,
         (_, visual, between, escapes) => `<div class="home-first-look">${escapes}${visual}</div>${between}`);
   }
-  if (page.resultsLink) {
-    out = out.replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p><a class="btn primary" href="#results">${esc(page.resultsLink)}</a>`);
+  if (key.type === 'city' || key.type === 'route') {
+    out = out.replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p>${page.resultsLink ? `<a class="btn primary" href="#results">${esc(page.resultsLink)}</a>` : ''}`);
   }
   // data-hub: página general; la web no lanza una búsqueda al abrirla y deja visibles sus enlaces.
   if (page.view) out = out.replace(/<body(?=[ >])/, `<body data-start-view="${esc(page.view)}"${page.hub ? ` data-hub="${esc(page.hub)}"` : ''}${page.filters ? ` data-start-filters="${esc(JSON.stringify(page.filters))}"` : ''}`);

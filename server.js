@@ -156,7 +156,7 @@ export function createApp({
   };
   const sendPage = (req, res, page, lang = 'es') => {
     res.set('Cache-Control', 'public, max-age=300');
-    res.type('html').send(renderPage(pageHtml(), page, { site: siteUrl(req), verification: process.env.GOOGLE_SITE_VERIFICATION?.trim(), lang }));
+    res.type('html').send(renderPage(pageHtml(), page, { site: siteUrl(req), verification: process.env.GOOGLE_SITE_VERIFICATION?.trim(), facebookAppId: process.env.FACEBOOK_APP_ID?.trim(), lang }));
   };
 
   // Datos de cada ciudad para sus páginas (nº de hoteles, estrellas, servicios, mejor valorados).
