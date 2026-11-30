@@ -1,4 +1,7 @@
 export default {
+  "Consulta el precio total y las condiciones antes de pagar.": "Controlla il prezzo totale e le condizioni prima di pagare.",
+  "Condiciones de reserva": "Condizioni di prenotazione",
+  "Ayuda con tu reserva": "Assistenza per la prenotazione",
  "Tipo de viaje": "Tipo di viaggio",
  "Cualquier temática": "Qualsiasi tipologia",
  "Playa y costa": "Spiaggia e costa",

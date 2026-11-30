@@ -1,6 +1,7 @@
-const labels = {
+const funnel = {
   page_view: 'Páginas vistas',
   search: 'Consultas realizadas',
+  escape_search: 'Búsquedas por días libres enviadas',
   calendar_view: 'Calendarios consultados',
   booking_start: 'Inicios de reserva',
   checkout_start: 'Intentos de preparar el pago',
@@ -11,9 +12,52 @@ const labels = {
   payment_return: 'Regresos desde la pasarela',
   confirmation_view: 'Confirmaciones mostradas',
 };
-export const METRIC_EVENTS = Object.keys(labels);
-const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const acquisition = {
+  organic_instagram: 'Instagram',
+  organic_facebook: 'Facebook',
+  organic_gusansoft: 'Gusansoft',
+  organic_community: 'Comunidades',
+};
+
+export const METRIC_EVENTS = [...Object.keys(funnel), ...Object.keys(acquisition)];
+export const METRIC_PERIODS = [7, 30, 90];
+
 export function metricsHtml(data) {
-  const totals = Object.fromEntries(METRIC_EVENTS.map(e => [e, data.rows.filter(r => r.event === e).reduce((n,r)=>n+Number(r.count),0)]));
-  return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow"><title>Estadísticas · DíasLibres</title><link rel="stylesheet" href="/styles.css"><main style="max-width:960px;margin:40px auto;padding:24px"><a href="/">← DíasLibres</a><h1>Estadísticas de DíasLibres</h1><p>${esc(data.start)} — ${esc(data.end)} · Fechas UTC</p><p>Contadores agregados desde su activación. Las páginas vistas no son visitantes únicos. Las consultas incluyen filtros y búsquedas automáticas; las confirmaciones mostradas pueden repetirse. Volver desde la pasarela no acredita un cobro. Antes de esta actualización, el inicio de pago se registraba al cargar el SDK.</p><table style="width:100%;text-align:left;border-spacing:12px"><thead><tr><th>Acción</th><th>Total</th></tr></thead><tbody>${METRIC_EVENTS.map(e=>`<tr><td>${labels[e]}</td><td>${totals[e]}</td></tr>`).join('')}<tr><td>Reservas reales actualmente confirmadas, creadas en este periodo</td><td>${data.confirmedBookings}</td></tr></tbody></table><p>Solo se guardan el día, el tipo de acción y su contador. No se guardan identificadores de visitante, emails, textos de búsqueda ni direcciones IP en estas estadísticas.</p><h2>Visibilidad en Google</h2><p>Estos contadores no miden impresiones ni posiciones en Google. Consulta <a href="https://search.google.com/search-console">Search Console</a> para revisar búsquedas, clics e indexación.</p></main></html>`;
+  const totals = Object.fromEntries(METRIC_EVENTS.map(event => [event, 0]));
+  for (const { event, count } of data.rows) {
+    if (Object.hasOwn(totals, event)) totals[event] += Number(count);
+  }
+  const row = (label, total) => `<tr><th scope="row">${label}</th><td>${total}</td></tr>`;
+  const eventRows = group => Object.entries(group).map(([event, label]) => row(label, totals[event])).join('');
+  const table = (label, rows) => `<table style="width:100%;text-align:left;border-spacing:12px">
+    <thead><tr><th scope="col">${label}</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const periods = METRIC_PERIODS.map(days =>
+    `<a href="?days=${days}"${data.days === days ? ' aria-current="page"' : ''}>${days} días</a>`
+  ).join(' · ');
+  return `<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex,nofollow"><title>Estadísticas · DíasLibres</title>
+<link rel="stylesheet" href="/styles.css">
+<main style="max-width:960px;margin:40px auto;padding:24px">
+  <a href="/">← DíasLibres</a><h1>Estadísticas de DíasLibres</h1>
+  <nav aria-label="Periodo">${periods}</nav>
+  <p>${data.start} — ${data.end} · Fechas UTC</p>
+  <h2>Reservas con pago registrado</h2>
+  ${table('Reservas reales por fecha de pago', [
+    row('Total confirmado por el proveedor', data.paidBookings),
+    row('Hoteles', data.paidHotels),
+    row('Vuelos', data.paidFlights),
+    row('De las anteriores, canceladas posteriormente', data.cancelledPaidBookings),
+  ].join(''))}
+  <p>Cuenta cada reserva una vez, con confirmación del proveedor y fecha de pago registrada. Las reservas históricas sin fecha de pago quedan fuera.</p>
+  <h2>Uso y pasos de reserva</h2>
+  ${table('Acción', eventRows(funnel))}
+  <p>Las páginas vistas pueden repetirse. Las consultas incluyen filtros y búsquedas automáticas. Los eventos de pago miden interacciones y pueden repetirse. El inicio de pago se registraba originalmente al cargar el formulario.</p>
+  <h2>Campaña orgánica de escapadas de 3 días</h2>
+  ${table('Canal etiquetado', eventRows(acquisition))}
+  <p>Visitas a enlaces etiquetados. Se guardan el día, la acción y su contador agregado.</p>
+  <h2>Visibilidad en Google</h2>
+  <p>Consulta clics, impresiones, consultas e indexación en <a href="https://search.google.com/search-console">Search Console</a>.</p>
+</main></html>`;
 }

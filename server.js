@@ -19,7 +19,7 @@ import { createSuggester } from './src/suggest.js';
 import { OsmHotels } from './src/osm.js';
 import { Mailer } from './src/mail.js';
 import { Accounts, COOKIE, publicUser, mergeHistory } from './src/accounts.js';
-import { METRIC_EVENTS, metricsHtml } from './src/metrics.js';
+import { METRIC_EVENTS, METRIC_PERIODS, metricsHtml } from './src/metrics.js';
 import { recommend } from './src/recommend.js';
 import { railOption, railFrom, railBookUrl, DOOR_FLIGHT } from './src/rail.js';
 import { LiteApi, LiteApiError, PriceChangedError, PaymentPendingError, occupancy, FACILITIES, BOARDS, STAY_TYPES } from './src/liteapi.js';
@@ -144,6 +144,13 @@ export function createApp({
     const bookNote = live.sandbox ? 'Entorno de pruebas: la reserva es de prueba y no se cobra nada.'
       : livePayment === 'customer' ? 'Pago seguro con tarjeta. La reserva se confirma al completar el pago.' : null;
     liveHtml = indexHtml.replace(/(<span id="footerNote"[^>]*>)[^<]*(<\/span>)/, `$1${footer}$2`);
+    if (!live.sandbox && livePayment === 'customer') {
+      liveHtml = liveHtml.replace('<!--BOOKING_ASSURANCE-->', `<p class="booking-assurance">
+        <span data-i18n>Consulta el precio total y las condiciones antes de pagar.</span>
+        <a href="/legal.html#condiciones" data-i18n>Condiciones de reserva</a>
+        <a href="mailto:contact@gusansoft.com" data-i18n>Ayuda con tu reserva</a>
+      </p>`);
+    }
     if (bookNote) liveHtml = liveHtml.replace(/(<p id="bookNote" class="meta">)[^<]*(<\/p>)/, `$1${bookNote}$2`);
     return liveHtml;
   };
@@ -1080,18 +1087,32 @@ export function createApp({
     res.json({ user: user ? { ...publicUser(user), ...(isOwner(user) ? {admin:true} : {}) } : null });
   });
   const isOwner = user => user?.email?.toLowerCase() === (process.env.ADMIN_EMAIL || 'contact@gusansoft.com').trim().toLowerCase();
-  const metricReport = async () => {
-    const end = new Date().toISOString().slice(0,10), start = addDays(end,-6);
-    const rows = await store.listMetrics(start,end);
-    const confirmedBookings = (await store.all()).filter(b=>b.status === 'confirmada' && b.provider === 'liteapi' && !b.sandbox && String(b.createdAt || '').slice(0,10) >= start && String(b.createdAt || '').slice(0,10) <= end).length;
-    return {start,end,rows,confirmedBookings};
+  const metricReport = async (days) => {
+    const end = new Date().toISOString().slice(0, 10);
+    const start = addDays(end, 1 - days);
+    const [rows, bookings] = await Promise.all([store.listMetrics(start, end), store.all()]);
+    const inPeriod = date => typeof date === 'string' && date.slice(0, 10) >= start && date.slice(0, 10) <= end;
+    const realBookings = bookings.filter(b => b.provider === 'liteapi' && b.sandbox === false && b.providerBookingId);
+    const paidBookings = realBookings.filter(b =>
+      (b.status === 'confirmada' || b.status === 'cancelada') && inPeriod(b.paidAt)
+    );
+    return {
+      start, end, days, rows,
+      confirmedBookings: bookings.filter(b => b.status === 'confirmada' && b.provider === 'liteapi' && !b.sandbox && inPeriod(b.createdAt)).length,
+      paidBookings: paidBookings.length,
+      paidHotels: paidBookings.filter(b => b.type === 'hotel').length,
+      paidFlights: paidBookings.filter(b => b.type === 'flight').length,
+      cancelledPaidBookings: paidBookings.filter(b => b.status === 'cancelada').length,
+    };
   };
   for (const path of ['/api/admin/metrics','/estadisticas']) app.get(path, async (req,res) => {
     res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow');
     const user = await me(req);
     if (!user) return res.status(401).type('text').send('Entra con tu cuenta de administrador en DíasLibres.');
     if (!isOwner(user)) return res.sendStatus(403);
-    const data = await metricReport();
+    const days = req.query.days === undefined ? 7 : Number(req.query.days);
+    if (!METRIC_PERIODS.includes(days)) return res.status(400).send('Elige un periodo de 7, 30 o 90 días.');
+    const data = await metricReport(days);
     if (path.startsWith('/api/')) res.json(data); else res.type('html').send(metricsHtml(data));
   });
   app.delete('/api/me', async (req, res) => {
