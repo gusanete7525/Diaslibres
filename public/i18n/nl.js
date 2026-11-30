@@ -1,4 +1,7 @@
 export default {
+  "Consulta el precio total y las condiciones antes de pagar.": "Controleer de totaalprijs en de voorwaarden voordat je betaalt.",
+  "Condiciones de reserva": "Boekingsvoorwaarden",
+  "Ayuda con tu reserva": "Hulp bij je boeking",
  "Tipo de viaje": "Type reis",
  "Cualquier temática": "Elk type reis",
  "Playa y costa": "Strand en kust",

@@ -414,6 +414,7 @@ export function hubPage(lang, kind) {
   } else if (kind === 'escapes') {
     parts.push(`<p>${esc(t('Ideas para una escapada de fin de semana o unas vacaciones. Cada enlace muestra los hoteles con su calendario y el precio de cada noche.'))}</p>`);
     if (lang === 'es') {
+      parts.push('<h2>Dónde ir si tienes 3 días libres</h2><p>Una escapada de 3 días suele tener 2 noches. Si puedes mover las fechas, compara el mismo hotel en dos fines de semana y revisa el total antes de reservar. El presupuesto del buscador cubre el alojamiento para dos adultos en una habitación. Calcula el transporte aparte.</p><p><a href="#escapeForm">Buscar alojamiento por fechas y presupuesto</a></p>');
       const select = (codes) => codes.map((code) => CITIES.find((city) => city.iata === code)).filter(Boolean);
       parts.push(section('Escapadas en España', cityLinks(select(['MAD', 'VLC', 'SVQ', 'GRX']))));
       parts.push(section('Escapadas al extranjero', cityLinks(select(['LIS', 'OPO', 'CDG', 'FCO', 'LHR', 'RAK']))));
@@ -447,7 +448,7 @@ export function hubPage(lang, kind) {
   return {
     key: { type: 'hub', kind },
     title: spanishGetaways ? 'Escapadas de fin de semana en España y el extranjero | DíasLibres' : t(x.title),
-    description: spanishGetaways ? 'Encuentra escapadas de fin de semana en España y el extranjero. Descubre destinos y compara hoteles por noche y vuelos por fecha.' : t(x.description, { n: num(lang, n) }),
+    description: spanishGetaways ? 'Ideas para escapadas de 3 días en España y Europa. Compara fechas y encuentra alojamiento según tu presupuesto para dos adultos.' : t(x.description, { n: num(lang, n) }),
     h1: spanishGetaways ? 'Escapadas de fin de semana en España y el extranjero' : t(x.h1),
     resultsLink: spanishGetaways ? 'Ver destinos y hoteles' : null,
     image: HUB_IMAGES[kind],

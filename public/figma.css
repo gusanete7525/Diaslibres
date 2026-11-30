@@ -263,3 +263,16 @@ h1,h2,h3,.logo { font-family:inherit; }
   z-index:1;
   background:transparent;
 }
+
+
+.booking-assurance {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  margin:12px 0;
+  color:var(--text-2);
+  font-size:.875rem;
+  line-height:1.55;
+}
+.booking-assurance span { flex-basis:100%; }
+.booking-assurance a { color:inherit; text-decoration:underline; text-underline-offset:3px; }

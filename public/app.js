@@ -47,6 +47,15 @@ function metric(event) {
   fetch('/api/metrics', {method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event})}).catch(()=>{});
 }
 metric('page_view');
+const campaign = new URLSearchParams(location.search);
+if (campaign.get('utm_campaign') === 'escapadas_3_dias' && campaign.get('utm_medium') === 'organic') {
+  switch (campaign.get('utm_source')) {
+    case 'instagram': metric('organic_instagram'); break;
+    case 'facebook': metric('organic_facebook'); break;
+    case 'gusansoft': metric('organic_gusansoft'); break;
+    case 'community': metric('organic_community'); break;
+  }
+}
 
 const results = $('#results');
 const filters = $('#filters');
@@ -483,6 +492,7 @@ $('#manualToggle').addEventListener('click', () => setManual(!document.body.clas
 // Buscador clásico arriba del todo: «Por días libres» (escapadas), «Hotel con fechas» y
 // «Vuelo con fechas». Los dos últimos rellenan los filtros de siempre y lanzan la misma búsqueda.
 const quickForms = { escape: $('#escapeForm'), hotels: $('#quickHotel'), flights: $('#quickFlight') };
+quickForms.escape.addEventListener('submit', () => metric('escape_search'));
 function setSearchMode(mode, focus = false) {
   if (!quickForms[mode]) return;
   document.querySelectorAll('.search-modes [data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
