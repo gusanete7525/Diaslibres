@@ -16,15 +16,15 @@ Auditoría del 1 de diciembre de 2026 · Presupuesto publicitario de 0 €.
 
 ## Precios
 
-Cotizaciones en DíasLibres para Madrid, 11–13 de diciembre de 2026, 2 adultos, 1 habitación, solo alojamiento, no reembolsable. El proveedor devolvió un listado vacío de cargos adicionales en el hotel para estas tres tarifas.
+Cotizaciones consultadas para Madrid, 11–13 de diciembre de 2026, 2 adultos, 1 habitación, solo alojamiento, no reembolsable. DíasLibres informó que no había cargos adicionales en el hotel para estas tres tarifas. Booking devolvió las siguientes tarifas sin desayuno indicado.
 
-| Hotel y habitación | Total |
-| --- | ---: |
-| Barceló Imagine, Deluxe Room | 446,75 € |
-| VP Plaza España Design, Double Deluxe | 629,76 € |
-| El Autor Hotel, Madrid, Autograph Collection, Deluxe King | 655,28 € |
+| Hotel y habitación | DíasLibres | Booking | Diferencia para DíasLibres |
+| --- | ---: | ---: | --- |
+| [Barceló Imagine, Deluxe](https://www.booking.com/hotel/es/barcelo-imagine.html?aid=2438770&checkin=2026-12-11&checkout=2026-12-13&no_rooms=1&group_adults=2&label=mcp_rid-18cfeafed9b5b933) | 446,75 € | 458,10 € | 11,35 € menos. Booking indica condiciones especiales. |
+| [VP Plaza España Design, Doble Deluxe](https://www.booking.com/hotel/es/vp-plaza-espana-design.html?aid=2438770&checkin=2026-12-11&checkout=2026-12-13&no_rooms=1&group_adults=2&label=mcp_rid-d16adc1fe7acaddb) | 629,76 € | 664,00 € | 34,24 € menos, ambas no reembolsables. |
+| [El Autor, Deluxe King](https://www.booking.com/hotel/es/el-autor-madrid-autograph-collection.html?aid=2438770&checkin=2026-12-11&checkout=2026-12-13&no_rooms=1&group_adults=2&label=mcp_rid-3f54420b35a5c677) | 655,28 € | 576,00 € | 79,28 € más, ambas no reembolsables. |
 
-La portada pública muestra dos comparaciones del 26 de noviembre, con diferencias de 163,57 € en Hotel Único Madrid y 84,78 € en Room Mate Alba. Les faltan los datos de habitación, régimen, tasas y cancelación que permiten comprobar la equivalencia. [Booking](https://www.booking.com/hotel/es/barcelo-imagine.es.html) presentó una verificación de navegador. [Barceló](https://www.barcelo.com/es-es/barcelo-imagine/) publica un precio orientativo por noche. Sigue pendiente una comparación actual verificable.
+La portada pública muestra dos comparaciones del 26 de noviembre, con diferencias de 163,57 € en Hotel Único Madrid y 84,78 € en Room Mate Alba. Les faltan los datos de habitación, régimen, tasas y cancelación que permiten comprobar la equivalencia. La muestra actual indica que la ventaja depende de la tarifa. Antes de publicar una diferencia, comprobar los cargos finales en Booking y las condiciones especiales de Barceló Imagine. [La web oficial de Barceló](https://www.barcelo.com/es-es/barcelo-imagine/) publica un precio orientativo por noche.
 
 Para cada nueva muestra, anotar fecha y hora, hotel, habitación, ocupación, noches, régimen, cancelación, impuestos, pagos en destino, descuentos de socio y total final. Consultar DíasLibres, Booking y el hotel directo en la misma sesión de revisión. Priorizar Valencia, Granada y Sevilla para la campaña inicial. Publicar ahorros únicamente cuando las dos tarifas sean equivalentes y ambas fuentes puedan comprobarse.
 
