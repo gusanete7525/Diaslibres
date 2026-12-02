@@ -276,3 +276,29 @@ h1,h2,h3,.logo { font-family:inherit; }
 }
 .booking-assurance span { flex-basis:100%; }
 .booking-assurance a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+/* Conversion pass: keep the primary search visible before inspiration on small screens. */
+.hero .quick-search { width:100%; min-width:0; }
+.hero .escape-form { gap:12px; }
+.hero .escape-form > .btn.primary { min-height:48px; font-size:16px; font-weight:700; }
+.hero .escape-form input:focus-visible,.hero .escape-form select:focus-visible,.hero button:focus-visible,.escape-card a:focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
+.escape-list { align-items:stretch; }
+.escape-card { display:flex; flex-direction:column; overflow-wrap:anywhere; }
+.escape-card a { margin-top:auto; align-self:stretch; text-align:center; min-height:44px; box-sizing:border-box; }
+.escape-card .escape-total { font-variant-numeric:tabular-nums; }
+@media(max-width:760px) {
+ .hero-intro > .quick-search,.hero-copy > .quick-search { order:3; }
+ .hero-visual { order:5; margin-top:20px; }
+ .hero .escape-ai { order:4; }
+ .hero .manual-links { order:6; }
+ .hero .escape-form input,.hero .escape-form select,.hero .ai-box input { font-size:16px; }
+ .hero .search-modes button { min-height:44px; }
+ .hero .escape-range summary { min-height:44px; display:flex; align-items:center; }
+ .hero .escape-form { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .hero .escape-range > div { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .escape-featured { padding-top:24px; }
+}
+@media(max-width:360px) {
+ .hero { padding-left:16px; padding-right:16px; }
+ .hero .escape-form { grid-template-columns:minmax(0,1fr); }
+ .hero .escape-range > div { grid-template-columns:minmax(0,1fr); }
+}
