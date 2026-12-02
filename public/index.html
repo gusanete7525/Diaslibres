@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" /></noscript>
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/figma.css" />
+  <link rel="stylesheet" href="/figma.css?v=trip-theme" />
 </head>
 <body>
   <header class="topbar">
@@ -67,10 +67,12 @@
           <label><span data-i18n>Días</span><input name="days" type="number" min="2" max="15" value="3" required /></label>
           <label><span data-i18n>Mes aproximado</span><input name="month" type="month" required /></label>
           <label><span data-i18n>Presupuesto máximo · €</span><input name="budget" type="number" min="1" max="50000" step="1" placeholder="Sin límite" /></label>
+          <label class="escape-theme"><span data-i18n>Tipo de viaje</span><select name="tripType"><option value="" data-i18n>Cualquier temática</option><option value="beach" data-i18n>Playa y costa</option><option value="nature" data-i18n>Montaña y naturaleza</option><option value="culture" data-i18n>Ciudades y cultura</option><option value="ski" data-i18n>Esquí y nieve</option></select></label>
           <details class="escape-range"><summary data-i18n>Prefiero un rango flexible</summary><div><label><span data-i18n>Desde</span><input name="from" type="date" /></label><label><span data-i18n>Hasta</span><input name="to" type="date" /></label></div></details>
           <p class="escape-scope" data-i18n>Total de alojamiento para 2 adultos, 1 habitación. Transporte no incluido. Un viaje de 3 días incluye 2 noches. Puentes sin calendario de festivos.</p>
           <button type="submit" class="btn primary" data-i18n>Descubrir dónde puedo ir</button>
         </form>
+        <!--BOOKING_ASSURANCE-->
         </div>
         <section class="escape-ai" aria-labelledby="aiHeading">
         <h2 id="aiHeading" class="ai-title" data-i18n>O cuéntanos tu viaje con tus palabras</h2>
@@ -87,7 +89,7 @@
     <div class="travel-benefits"><span data-i18n>✓ Fechas flexibles</span><span data-i18n>✓ Precios por día</span><span data-i18n>✓ Hoteles y vuelos en un lugar</span></div>
     <section id="escapeFeatured" class="escape-featured" aria-labelledby="escapeHeading">
       <h2 id="escapeHeading" data-i18n>Escapadas de 3 días para el próximo mes</h2>
-      <p data-i18n>Comparamos algunas fechas y destinos para inspirarte. No es una búsqueda exhaustiva ni incluye el transporte.</p>
+      <p id="escapeIntro" data-i18n>Comparamos algunas fechas y destinos para inspirarte. No es una búsqueda exhaustiva ni incluye el transporte.</p>
       <p id="escapeMarket" class="market-note" data-i18n>Ideas según el idioma seleccionado. El idioma no determina tu ubicación.</p>
       <p id="escapeStatus" role="status" data-i18n>Comprobando precios de alojamiento…</p>
       <div id="escapeList" class="escape-list"></div>
@@ -202,12 +204,15 @@
       <label><span id="unitsLabel">Habitaciones</span>
         <select name="units"><option>1</option><option>2</option><option>3</option><option>4</option></select>
       </label>
+      <div aria-live="polite">
+        <p class="total">Total: <strong id="bookTotal">—</strong></p>
+        <p id="bookExtra" class="meta" hidden></p>
+      </div>
       <label>Nombre completo <input name="name" required minlength="2" autocomplete="name" /></label>
       <label>Email <input name="email" type="email" required autocomplete="email" /></label>
       <label class="check"><input name="terms" type="checkbox" required /> <span data-i18n>Acepto las <a href="/legal.html#condiciones" target="_blank" rel="noopener">condiciones de reserva</a> y la <a href="/legal.html#privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
-      <p class="total">Total: <strong id="bookTotal">—</strong></p>
-      <p id="bookExtra" class="meta" hidden></p>
       <p id="bookNote" class="meta">Reserva de prueba: no se envía al hotel ni a la aerolínea.</p>
+      <p id="bookReview" class="summary" hidden></p>
       <div id="payBox" class="paybox" hidden>
         <p class="meta" id="payHint"></p>
         <div id="paymentElement"></div>
@@ -215,6 +220,7 @@
       <p id="bookError" class="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="bookCancel" class="btn ghost">Cancelar</button>
+        <button type="button" id="bookEdit" class="btn ghost" hidden>Editar datos</button>
         <button type="button" data-send id="bookConfirm" class="btn primary">Confirmar reserva</button>
       </div>
     </form>
@@ -258,6 +264,7 @@
         <p class="meta">Escribe los datos tal y como aparecen en el pasaporte o DNI. La aerolínea los necesita para emitir el billete.</p>
         <label class="check"><input name="terms" type="checkbox" required /> <span data-i18n>Acepto las <a href="/legal.html#condiciones" target="_blank" rel="noopener">condiciones de reserva</a>, las condiciones de la tarifa de la aerolínea y la <a href="/legal.html#privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
       </div>
+      <p id="flightReview" class="summary" hidden></p>
       <div id="flightPayBox" class="paybox" hidden>
         <p class="meta" id="flightPayHint"></p>
         <div id="flightPayment"></div>
@@ -265,6 +272,7 @@
       <p id="flightError" class="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="flightCancel" class="btn ghost">Cancelar</button>
+        <button type="button" id="flightEdit" class="btn ghost" hidden>Editar datos</button>
         <button type="button" data-send id="flightConfirm" class="btn primary">Continuar al pago</button>
       </div>
     </form>

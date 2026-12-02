@@ -5,6 +5,9 @@
 import { CITIES, ROUTES } from './places.js';
 import { RAIL_TABLE } from './rail-data.js';
 import { LANGS, LANG_CODES, tr, translateHtml } from './i18n.js';
+import { christmasCampaign } from './markets.js';
+import { todayISO } from './availability.js';
+import { CHRISTMAS_CITIES, CHRISTMAS_TRIP } from './christmas-cities.js';
 
 const norm = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 export const slug = (x) => norm(x).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -94,7 +97,62 @@ export const routeUrl = (lang, o, d) => `${LANGS[lang].prefix}/${LANGS[lang].fli
 // Páginas generales: /hoteles, /vuelos, /escapadas y /donde-viajar (con su palabra en cada idioma).
 export const HUBS = ['hotels', 'flights', 'escapes', 'whereTo'];
 export const hubUrl = (lang, kind) => `${LANGS[lang].prefix}/${LANGS[lang][kind]}`;
-const urlOf = (lang, key) => (key.type === 'city' ? cityUrl(lang, key.city, key.filter) : key.type === 'route' ? routeUrl(lang, key.o, key.d) : key.type === 'hub' ? hubUrl(lang, key.kind) : homeUrl(lang));
+const urlOf = (lang, key) => (key.type === 'city' ? cityUrl(lang, key.city, key.filter) : key.type === 'route' ? routeUrl(lang, key.o, key.d) : key.type === 'hub' ? hubUrl(lang, key.kind) : key.path || homeUrl(lang));
+
+export function seasonalPage(kind, day = todayISO()) {
+  const blackFriday = kind === 'black-friday';
+  const active = blackFriday ? day >= '2026-11-23' && day <= '2026-11-30' : Boolean(christmasCampaign('es', day, null));
+  const heading = blackFriday ? 'Black Friday de viajes' : 'Viajes de Navidad y escapadas a la nieve';
+  const description = blackFriday
+    ? 'Compara hoteles con descuentos comprobados para dos adultos. Consulta el precio anterior, el precio actual y las fechas de estancia.'
+    : active
+      ? 'Compara vuelos y hoteles para Navidad 2026. Explora los mercadillos de Colmar, Viena o Praga, viajes a Laponia y escapadas de esquí.'
+      : 'Encuentra escapadas de Navidad en España y el extranjero. Compara vuelos y consulta alojamiento en Sierra Nevada, Baqueira Beret y Andorra.';
+  const skiLinks = ['sierra-nevada', 'baqueira-beret', 'andorra'].map(slug => cityFromSlug('es', slug))
+    .filter(Boolean).map(city => [cityUrl('es', city), cityName(city, 'es')]);
+  return {
+    key: { type: 'seasonal', path: blackFriday ? '/black-friday' : '/navidad' },
+    title: !blackFriday && active ? 'Viajes en Navidad 2026: mercadillos, vuelos y esquí | DíasLibres' : `${heading} | DíasLibres`, h1: heading, crumb: blackFriday ? 'Black Friday' : 'Navidad',
+    description, hub: kind, view: 'hotels', image: { path: `/img/${kind}-2026.jpg`, width: 1200, height: 600 },
+    seasonal: { kind, active, guide: blackFriday ? '' : christmasCityGuide(day) },
+    html: blackFriday
+      ? `<h2>Cómo comprobamos los descuentos</h2><p>Mostramos el precio anterior y el actual de la misma tarifa cuando el proveedor facilita ambos. El importe se vuelve a comprobar antes de pagar.</p><p><a href="/navidad">Ver viajes de Navidad y escapadas a la nieve</a></p>`
+      : `<h2>Destinos de esquí</h2><img class="ski-illustration" src="/img/esqui-2026.jpg" width="1200" height="600" alt="Ilustración de una estación de esquí en una montaña nevada" loading="lazy" />${links(skiLinks)}<p>Comprueba la ubicación del hotel antes de reservar. Las tarifas de alojamiento no incluyen forfait, alquiler de equipo ni clases. Consulta la apertura de pistas con la estación.</p><h2>Más viajes para estas fechas</h2>${links([['/escapadas','Escapadas en España y el extranjero'],['/vuelos','Comparar vuelos por fecha'],['/black-friday','Black Friday de viajes']])}`,
+  };
+}
+
+function christmasCityGuide(day) {
+  const { checkIn, checkOut, adults, nights, origin } = CHRISTMAS_TRIP;
+  const active = day < checkIn;
+  const card = city => {
+    const hotelQuery = new URLSearchParams({ tripHotel: '1', destination: `${city.name}, ${city.country}`, checkIn, nights });
+    const flightQuery = new URLSearchParams({ dealFlight: '1', origin, destination: city.airport, date: checkIn, returnDate: checkOut, adults });
+    return `<article class="escape-card christmas-city" data-christmas-city="${city.slug}">
+      <img src="/img/navidad-${city.slug}.jpg" alt="Ilustración de ${esc(city.name)} en Navidad" width="1200" height="600" loading="lazy" />
+      <h3>${esc(city.name)}</h3><p>${esc(city.description)}</p>
+      <p>Vuelo desde Madrid a ${esc(city.airportName)} (${city.airport}).${city.transfer ? ' ' + esc(city.transfer) : ''}</p>
+      ${active ? '<button class="btn primary" type="button" data-quote-city>Consultar precios para dos</button><div data-city-prices aria-live="polite"></div>' : ''}
+      <div class="seasonal-actions"><a href="${active ? '/?' + esc(hotelQuery) : '/hoteles'}">Buscar alojamiento</a>
+      <a href="${active ? '/?' + esc(flightQuery) : '/vuelos'}">Buscar vuelos</a></div>
+    </article>`;
+  };
+  return `<section id="europa-en-navidad" class="christmas-guide">
+    <h2>Europa en Navidad</h2>
+    <p>${active ? 'Propuesta del 18 al 21 de diciembre de 2026. Vuelo de ida y vuelta desde Madrid para dos adultos y tres noches de alojamiento. Se reservan por separado.' : 'Explora estos destinos y elige tus fechas para comparar vuelos y alojamiento.'}</p>
+    <div class="escape-list">${CHRISTMAS_CITIES.filter(city => city.country !== 'US').map(card).join('')}</div>
+    <h2>Nueva York en Navidad</h2><div class="escape-list">${CHRISTMAS_CITIES.filter(city => city.country === 'US').map(card).join('')}</div>
+  </section>`;
+}
+
+function homePromotionCards(blackFriday) {
+  const cards = [
+    ['/navidad#europa-en-navidad', 'navidad-colmar.jpg', 'Europa en Navidad'],
+    ['/navidad#escapeFeatured', 'esqui-2026.jpg', 'Escapadas de esquí'],
+  ];
+  return `<nav class="home-promo-cards" aria-label="Viajes de temporada">${cards.map(([href, image, label]) =>
+    `<a class="home-promo-card" href="${esc(href)}"><img src="/img/${esc(image)}" width="1200" height="600" alt="" /><span>${esc(label)}</span></a>`
+  ).join('')}${blackFriday ? '<a class="home-promo-card home-promo-card--black-friday" href="/black-friday"><strong>Black<br /> Friday</strong><span>Ver promociones</span></a>' : ''}</nav>`;
+}
 
 // ---------- Datos de cada ciudad (de la lista completa de sus hoteles) ----------
 const brief = (h) => ({ name: h.name, stars: h.stars || null, rating: h.rating || null, reviews: h.reviewCount || 0 });
@@ -154,21 +212,67 @@ function faq(lang, name, s) {
   return items;
 }
 
-const HOTEL_SEARCH_COPY_EN = {
-  WAW: {
-    piscina: {
-      title: 'Warsaw Hotels with a Pool | Compare Nightly Rates',
-      description: 'Find Warsaw hotels with a pool, compare nightly rates and check which dates are available. Check the hotel details for pool type and opening hours before booking.',
+const HOTEL_SEARCH_COPY = {
+  en: {
+    warsaw: {
+      piscina: {
+        title: 'Warsaw Hotels with a Pool | Compare Nightly Rates',
+        description: 'Find Warsaw hotels with a pool, compare nightly rates and check which dates are available. Check the hotel details for pool type and opening hours before booking.',
+      },
+      parking: {
+        title: 'Warsaw Hotels with Parking | Compare Nightly Rates',
+        description: 'Find Warsaw hotels with parking and compare nightly rates by date. Check the hotel’s parking fees and reservation requirements before you book.',
+      },
     },
-    parking: {
-      title: 'Warsaw Hotels with Parking | Compare Nightly Rates',
-      description: 'Find Warsaw hotels with parking and compare nightly rates by date. Check the hotel’s parking fees and reservation requirements before you book.',
+    helsinki: {
+      spa: {
+        title: 'Helsinki Hotels with a Spa | Compare Nightly Rates',
+        description: 'Find Helsinki hotels with a spa and compare nightly rates and available dates. Check which spa facilities are included in your room rate before booking.',
+      },
+    },
+    lima: {
+      parking: {
+        title: 'Lima Hotels with Parking | Compare by Date',
+        description: 'Compare hotels with parking in Lima by travel date. Check nightly rates and availability, and ask the hotel whether parking costs extra or requires a reservation.',
+      },
+    },
+    shanghai: {
+      familias: {
+        title: 'Family-Friendly Hotels in Shanghai | Compare Rates',
+        description: 'Find Shanghai hotels for a family trip and compare rates by night. Enter your dates and the ages of your children to check room options.',
+      },
+      '5-estrellas': {
+        title: '5-Star Hotels in Shanghai | Compare Nightly Rates',
+        description: 'Compare five-star hotels in Shanghai by date. Check nightly rates, room availability and guest ratings before choosing where to stay.',
+      },
+    },
+    cyprus: {
+      'todo-incluido': {
+        title: 'All-Inclusive Hotels in Cyprus | Compare by Date',
+        description: 'Find all-inclusive hotels in Cyprus and compare rates for your travel dates. Check the meals and drinks included in each room rate before booking.',
+      },
+    },
+    'costa-adeje': {
+      'todo-incluido': {
+        title: 'All-Inclusive Hotels in Costa Adeje, Tenerife',
+        description: 'Compare all-inclusive hotels in Costa Adeje, Tenerife, by date. Check available rooms, nightly rates and what the meal plan includes.',
+      },
     },
   },
-  HEL: {
-    spa: {
-      title: 'Helsinki Hotels with a Spa | Compare Nightly Rates',
-      description: 'Find Helsinki hotels with a spa and compare nightly rates and available dates. Check which spa facilities are included in your room rate before booking.',
+  es: {
+    benidorm: {
+      'todo-incluido': {
+        title: 'Hoteles todo incluido en Benidorm | Precios por fecha',
+        description: 'Compara hoteles todo incluido en Benidorm por fechas. Consulta disponibilidad y precio por noche, y revisa qué comidas y bebidas incluye cada tarifa.',
+      },
+    },
+  },
+  de: {
+    kreta: {
+      'todo-incluido': {
+        title: 'All-inclusive-Hotels auf Kreta | Preise vergleichen',
+        description: 'Vergleiche All-inclusive-Hotels auf Kreta für deine Reisedaten. Prüfe verfügbare Zimmer, Preise pro Nacht und welche Mahlzeiten und Getränke enthalten sind.',
+      },
     },
   },
 };
@@ -179,7 +283,7 @@ export function cityPage(lang, city, filter, stats) {
   const t = (k, v = {}) => tr(lang, k, { city: name, ...v });
   const fTitle = filter ? t(filter.title) : null;
   const fs = filter && stats?.filters?.[filter.id];
-  const searchCopy = lang === 'en' && filter ? HOTEL_SEARCH_COPY_EN[city.iata]?.[filter.id] : undefined;
+  const searchCopy = filter ? HOTEL_SEARCH_COPY[lang]?.[slug(name)]?.[filter.id] : undefined;
   const intro = searchCopy?.description ?? (filter ? t('{title}: compara el precio de cada noche de los próximos 30 días y mira qué días están libres.', { title: fTitle }) : t('Todos los hoteles de {city} con su calendario de disponibilidad y el precio de cada noche de los próximos 30 días.'));
   const parts = [`<p>${esc(intro)}</p>`];
   let faqs = [];
@@ -212,6 +316,7 @@ export function cityPage(lang, city, filter, stats) {
   const ld = faqs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
   return {
     key: { type: 'city', city, filter },
+    resultsLink: searchCopy && ({ en: 'See hotels and prices', es: 'Ver hoteles y precios', de: 'Hotels und Preise ansehen' })[lang],
     title: searchCopy ? `${searchCopy.title} | DíasLibres` : filter ? `${fTitle} · ${t('Precios y disponibilidad')} | DíasLibres` : t('Hoteles en {city} · Precios por día y disponibilidad | DíasLibres'),
     description: searchCopy?.description ?? (filter ? t('{title}: compara precios de cada noche, mira qué días están libres y reserva con pago seguro.', { title: fTitle }) : t('Hoteles en {city} con calendario de días libres y precio de cada noche. Compara, elige las fechas más baratas y reserva con pago seguro.')),
     h1: filter ? fTitle : t('Hoteles en {city}: mira qué días están libres y cuándo es más barato'),
@@ -255,12 +360,16 @@ export function routePage(lang, o, d) {
   };
 }
 
-export function homePage(lang, noindex) {
+export function homePage(lang, noindex, day = todayISO()) {
+  const christmas = Boolean(christmasCampaign('es', day, null));
+  const blackFriday = day >= '2026-11-23' && day <= '2026-11-30';
   return {
     key: { type: 'home' },
     title: tr(lang, 'DíasLibres · Escapadas según tus días libres y presupuesto'),
     description: tr(lang, 'Dinos cuántos días tienes libres y tu presupuesto. Descubre destinos con fechas flexibles y compara el total del alojamiento antes de reservar.'),
     noindex,
+    homeCampaign: { christmas, blackFriday },
+    image: christmas ? { path: '/img/navidad-2026.jpg', width: 1200, height: 600 } : undefined,
   };
 }
 
@@ -275,6 +384,10 @@ const HUB_TEXT = {
   whereTo: { title: '¿Dónde viajar? Ideas y buscador de viajes con IA | DíasLibres', description: 'Cuéntale a la IA de DíasLibres cómo quieres viajar y te propone hoteles y vuelos con el precio de cada día. Ideas de playa, islas, montaña y ciudades.', h1: '¿Dónde viajar? Cuéntaselo a la IA y mira qué días están libres', crumb: '¿Dónde viajar?', view: 'hotels' },
 };
 const AI_EXAMPLES = ['Escapada romántica de fin de semana', 'Hotel de montaña menos de 100 €', 'Vuelos directos de Madrid a Lisboa', 'Playa con niños en Canarias 5 noches'];
+const HUB_IMAGES = {
+  escapes: { path: '/img/ex-playa.jpg', width: 640, height: 400 },
+  flights: { path: '/img/ex-vuelos.jpg', width: 640, height: 400 },
+};
 
 export function hubPage(lang, kind) {
   const t = (k, v = {}) => tr(lang, k, v);
@@ -300,6 +413,16 @@ export function hubPage(lang, kind) {
     }
   } else if (kind === 'escapes') {
     parts.push(`<p>${esc(t('Ideas para una escapada de fin de semana o unas vacaciones. Cada enlace muestra los hoteles con su calendario y el precio de cada noche.'))}</p>`);
+    if (lang === 'es') {
+      parts.push('<h2>Dónde ir si tienes 3 días libres</h2><p>Una escapada de 3 días suele tener 2 noches. Si puedes mover las fechas, compara el mismo hotel en dos fines de semana y revisa el total antes de reservar. El presupuesto del buscador cubre el alojamiento para dos adultos en una habitación. Calcula el transporte aparte.</p><p><a href="#escapeForm">Buscar alojamiento por fechas y presupuesto</a></p>');
+      const select = (codes) => codes.map((code) => CITIES.find((city) => city.iata === code)).filter(Boolean);
+      parts.push(section('Escapadas en España', cityLinks(select(['MAD', 'VLC', 'SVQ', 'GRX']))));
+      parts.push(section('Escapadas al extranjero', cityLinks(select(['LIS', 'OPO', 'CDG', 'FCO', 'LHR', 'RAK']))));
+      if (christmasCampaign('es', todayISO(), null)) {
+        parts.push('<p><a href="/navidad">Viajes en Navidad 2026: mercadillos, vuelos y escapadas de esquí</a></p>');
+      }
+      parts.push(`<p>Si aún no has elegido cómo llegar, <a href="${hubUrl(lang, 'flights')}">compara vuelos por fecha</a>.</p>`);
+    }
     const sea = es.filter((c) => c.type === 'beach' || c.type === 'island');
     parts.push(section('Hoteles en la playa', cityLinks(sea.slice(0, 16), FILTER.playa)));
     parts.push(section('Escapadas a la montaña', cityLinks(CITIES.filter((c) => c.type === 'mountain').slice(0, 16))));
@@ -321,11 +444,14 @@ export function hubPage(lang, kind) {
   const others = HUBS.filter((k) => k !== kind);
   parts.push(section('Más ideas', links(others.map((k) => [hubUrl(lang, k), t(HUB_TEXT[k].crumb)]))));
   const x = HUB_TEXT[kind];
+  const spanishGetaways = kind === 'escapes' && lang === 'es';
   return {
     key: { type: 'hub', kind },
-    title: t(x.title),
-    description: t(x.description, { n: num(lang, n) }),
-    h1: t(x.h1),
+    title: spanishGetaways ? 'Escapadas de fin de semana en España y el extranjero | DíasLibres' : t(x.title),
+    description: spanishGetaways ? 'Ideas para escapadas de 3 días en España y Europa. Compara fechas y encuentra alojamiento según tu presupuesto para dos adultos.' : t(x.description, { n: num(lang, n) }),
+    h1: spanishGetaways ? 'Escapadas de fin de semana en España y el extranjero' : t(x.h1),
+    resultsLink: spanishGetaways ? 'Ver destinos y hoteles' : null,
+    image: HUB_IMAGES[kind],
     crumb: t(x.crumb),
     view: x.view,
     hub: kind,
@@ -347,7 +473,7 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
   const key = page.key || { type: 'home' };
   const url = site + urlOf(lang, key);
   // Versiones en otros idiomas (no para destinos inventados: su nombre no se traduce).
-  const alternates = key.city?.adhoc ? [] : LANG_CODES.map((l) => [l, site + urlOf(l, key)]);
+  const alternates = key.city?.adhoc || key.type === 'seasonal' ? [] : LANG_CODES.map((l) => [l, site + urlOf(l, key)]);
   const ld = [{
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -385,13 +511,13 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
     `<meta property="og:title" content="${esc(page.title)}" />`,
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
-    `<meta property="og:image" content="${esc(site)}/og.png" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image" content="${esc(site + (page.image?.path || '/og.png'))}" />`,
+    `<meta property="og:image:width" content="${page.image?.width ?? 1200}" />`,
+    `<meta property="og:image:height" content="${page.image?.height ?? 630}" />`,
     `<meta property="og:image:alt" content="${esc(page.title)}" />`,
     `<meta name="twitter:title" content="${esc(page.title)}" />`,
     `<meta name="twitter:description" content="${esc(page.description)}" />`,
-    `<meta name="twitter:image" content="${esc(site)}/og.png" />`,
+    `<meta name="twitter:image" content="${esc(site + (page.image?.path || '/og.png'))}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
   ].filter(Boolean).join('\n  ');
@@ -404,8 +530,43 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
       .map(([l, u]) => `<a href="${esc(u.slice(site.length) || '/')}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${esc(LANGS[l].name)}</a>`).join(''))
     .replace('<!--POPULAR-->', popular(lang));
   if (page.h1) out = out.replace(/<h1( data-i18n)?>[\s\S]*?<\/h1>/, `<h1>${esc(page.h1)}</h1>`);
+  if (page.seasonal) {
+    const { kind, active, guide } = page.seasonal;
+    const ski = kind === 'navidad';
+    const label = ski ? 'Ver alojamientos para esquiar' : 'Ver descuentos de hoteles';
+    const navigation = `<nav class="seasonal-actions" aria-label="Viajes de temporada">${ski ? '<a class="btn primary" href="#europa-en-navidad">Europa en Navidad</a>' : ''}<a class="btn ${ski ? 'ghost' : 'primary'}" href="${active ? '#escapeFeatured' : ski ? '#results' : '/hoteles'}">${label}</a><a class="btn ghost" href="${ski ? '/black-friday' : '/navidad'}">${ski ? 'Black Friday' : 'Viajes de Navidad'}</a></nav>`;
+    out = out
+      .replace('<body>', `<body data-seasonal="${kind}"${active ? ' data-seasonal-active="true"' : ''}>`)
+      .replace(/<p class="eyebrow"[^>]*>[^<]*<\/p>/, `<p class="eyebrow">${esc(page.crumb)}</p>`)
+      .replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p>${navigation}`)
+      .replace(/<figure class="hero-visual">[\s\S]*?<\/figure>/, () => `<figure class="hero-visual"><img src="${esc(page.image.path)}" width="1200" height="600" alt="" fetchpriority="high" /></figure>`)
+      .replace(/<h2 id="escapeHeading"[^>]*>[^<]*<\/h2>/, `<h2 id="escapeHeading">${label}</h2>`)
+      .replace(/<p id="escapeIntro"[^>]*>[^<]*<\/p>/, `<p id="escapeIntro">${ski
+        ? 'Estancias de dos noches entre el 23 y el 28 de diciembre para dos adultos.'
+        : 'Estancias de dos noches en fechas seleccionadas del 4 al 13 de diciembre para dos adultos.'}</p>`)
+      .replace(/<p id="escapeMarket"[^>]*>[^<]*<\/p>/, '<p id="escapeMarket" class="market-note"></p>');
+    if (guide) out = out.replace('<section id="escapeFeatured"', () => `${guide}<section id="escapeFeatured"`);
+    if (!active) out = out.replace('<section id="escapeFeatured"', '<section id="escapeFeatured" hidden');
+  } else if (page.homeCampaign?.christmas) {
+    out = out.replace(/<img src="\/img\/hero\.jpg"[^>]*>/, '<img src="/img/navidad-2026.jpg" width="1200" height="600" alt="" fetchpriority="high" />');
+    if (lang === 'es') {
+      out = out
+        .replace(/<h1>[\s\S]*?<\/h1>/, '<h1>Viajes de Navidad y escapadas a la nieve</h1>')
+        .replace(/<p class="sub"[^>]*>[^<]*<\/p>/, '<p class="sub">Compara hoteles y vuelos para estas fiestas, en España y en el extranjero.</p>')
+        .replace('<div class="quick-search">', () => `${homePromotionCards(page.homeCampaign.blackFriday)}<div class="quick-search">`);
+    }
+  }
+  if (page.homeCampaign) {
+    out = out
+      .replace('<body>', page.homeCampaign.christmas ? '<body class="home-page christmas-theme">' : '<body class="home-page">')
+      .replace(/(<figure class="hero-visual">[\s\S]*?<\/figure>)([\s\S]*?)(<section id="escapeFeatured"[\s\S]*?<\/section>)/,
+        (_, visual, between, escapes) => `<div class="home-first-look">${escapes}${visual}</div>${between}`);
+  }
+  if (page.resultsLink) {
+    out = out.replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p><a class="btn primary" href="#results">${esc(page.resultsLink)}</a>`);
+  }
   // data-hub: página general; la web no lanza una búsqueda al abrirla y deja visibles sus enlaces.
-  if (page.view) out = out.replace('<body>', `<body data-start-view="${esc(page.view)}"${page.hub ? ` data-hub="${esc(page.hub)}"` : ''}${page.filters ? ` data-start-filters="${esc(JSON.stringify(page.filters))}"` : ''}>`);
+  if (page.view) out = out.replace(/<body(?=[ >])/, `<body data-start-view="${esc(page.view)}"${page.hub ? ` data-hub="${esc(page.hub)}"` : ''}${page.filters ? ` data-start-filters="${esc(JSON.stringify(page.filters))}"` : ''}`);
   if (page.destination) out = out.replace('<input name="destination" ', `<input name="destination" value="${esc(page.destination)}" `);
   if (page.origin) out = out.replace('<input name="origin" ', `<input name="origin" value="${esc(page.origin)}" `);
   // Texto visible para buscadores (y para quien entra antes de que cargue la web);
@@ -432,6 +593,7 @@ export const SITEMAP_FILTER_MIN = 10;
 export function sitemap(site, lang, statsOf = () => null) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [[homeUrl(lang), 'daily', '1.0'], ...HUBS.map((k) => [hubUrl(lang, k), 'weekly', '0.9'])];
+  if (lang === 'es') urls.push(['/navidad', 'weekly', '0.8'], ['/black-friday', 'weekly', '0.8']);
   for (const c of CITIES) {
     urls.push([cityUrl(lang, c), 'daily', '0.8']);
     const s = statsOf(c);

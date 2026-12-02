@@ -47,6 +47,15 @@ function metric(event) {
   fetch('/api/metrics', {method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event})}).catch(()=>{});
 }
 metric('page_view');
+const campaign = new URLSearchParams(location.search);
+if (campaign.get('utm_campaign') === 'escapadas_3_dias' && campaign.get('utm_medium') === 'organic') {
+  switch (campaign.get('utm_source')) {
+    case 'instagram': metric('organic_instagram'); break;
+    case 'facebook': metric('organic_facebook'); break;
+    case 'gusansoft': metric('organic_gusansoft'); break;
+    case 'community': metric('organic_community'); break;
+  }
+}
 
 const results = $('#results');
 const filters = $('#filters');
@@ -483,6 +492,7 @@ $('#manualToggle').addEventListener('click', () => setManual(!document.body.clas
 // Buscador clásico arriba del todo: «Por días libres» (escapadas), «Hotel con fechas» y
 // «Vuelo con fechas». Los dos últimos rellenan los filtros de siempre y lanzan la misma búsqueda.
 const quickForms = { escape: $('#escapeForm'), hotels: $('#quickHotel'), flights: $('#quickFlight') };
+quickForms.escape.addEventListener('submit', () => metric('escape_search'));
 function setSearchMode(mode, focus = false) {
   if (!quickForms[mode]) return;
   document.querySelectorAll('.search-modes [data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
@@ -1030,6 +1040,7 @@ function bookingRequest() {
 async function refreshQuote() {
   const err = $('#bookError');
   const btn = $('#bookConfirm');
+  btn.disabled = true;
   try {
     let q;
     try {
@@ -1072,7 +1083,13 @@ function promotionHtml(p) {
   if (!p || p.currency !== 'EUR' || !(p.originalTotal > p.total) || !(p.savings > 0)) return '';
   return `<span class="rate-promotion" style="display:block;font-size:.85em"><del>${eur2(p.originalTotal)}</del> · ${esc(t('Ahorras {amount}', {amount:eur2(p.savings)}))}${p.names?.length ? ' · ' + p.names.map(esc).join(' · ') : ''}</span>`;
 }
-const cancelText = (o) => (o.refundable ? (o.freeCancellationUntil ? t('cancelación gratuita hasta el {day}', { day: fmtDay.format(new Date(o.freeCancellationUntil.replace(' ', 'T') + 'Z')) }) : t('cancelación gratuita')) : t('no reembolsable'));
+function cancelText(offer) {
+  if (!offer.refundable) return t('no reembolsable');
+  const raw = offer.freeCancellationUntil?.replace(' ', 'T');
+  if (!raw) return t('cancelación gratuita');
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : `${raw}Z`);
+  return Number.isNaN(date.getTime()) ? t('cancelación gratuita') : t('cancelación gratuita hasta el {day}', { day: fmtDay.format(date) });
+}
 
 // Ficha del hotel (se pide una vez por hotel).
 const detailCache = new Map();
@@ -1105,7 +1122,7 @@ async function renderRooms(q) {
       <span class="room-price">${eur2(o.total)}${promotionHtml(o.promotion)}</span>
     </label>`;
   }).join('');
-  box.hidden = false;
+  box.hidden = state.booking.reviewing;
   box.onchange = (e) => {
     const o = offers.find((x) => x.key === e.target.value);
     if (!o) return;
@@ -1124,8 +1141,8 @@ async function renderRooms(q) {
 function openBooking(item, ui, isFlight) {
   metric('booking_start');
   state.booking = { item, isFlight, start: ui.start, end: ui.end, room: null };
+  $('#roomBox').replaceChildren();
   $('#roomBox').hidden = true;
-  $('#bookTitle').textContent = isFlight ? t('Reservar vuelo') : t('Reservar hotel');
   $('#unitsLabel').textContent = isFlight ? t('Pasajeros') : t('Habitaciones');
   $('#bookSummary').innerHTML = isFlight
     ? `<b>${esc(item.airline)}</b> ${esc(item.originCity)} → ${esc(item.destinationCity)}<br>${fmtDay.format(toDate(ui.start))} · ${t('sale {time}', { time: esc(item.departure) })}`
@@ -1139,7 +1156,7 @@ function openBooking(item, ui, isFlight) {
   state.bookingBlocked = !isFlight && item.origin === 'liteapi' && state.data.live?.bookingEnabled === false;
   state.booking.pays = !isFlight && item.origin === 'liteapi' && state.data.live?.payment === 'customer';
   $('#bookConfirm').hidden = state.bookingBlocked;
-  $('#bookConfirm').textContent = state.booking.pays ? t('Pagar y reservar') : t('Confirmar reserva');
+  setHotelReview(false);
   $('#bookNote').textContent = item.origin !== 'liteapi'
     ? t('Reserva de prueba: no se envía al hotel ni a la aerolínea.')
     : state.data.live?.sandbox
@@ -1155,11 +1172,14 @@ function openBooking(item, ui, isFlight) {
 bookForm.units.addEventListener('change', refreshQuote);
 
 $('#bookCancel').addEventListener('click', () => dialog.close());
+$('#bookEdit').addEventListener('click', () => {
+  setHotelReview(false);
+  bookForm.name.focus();
+});
 // ---------- Pago con tarjeta (pasarela de LiteAPI) ----------
 const PAYMENT_SDK = 'https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1';
 let sdkPromise;
 function loadPaymentSdk() {
-  metric('checkout_start');
   sdkPromise ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = PAYMENT_SDK;
@@ -1170,43 +1190,79 @@ function loadPaymentSdk() {
   return sdkPromise;
 }
 
+// El SDK de Nuitée no expone el evento ready de Stripe Elements.
+function trackNuiteeForm(target) {
+  const observer = new MutationObserver(() => {
+    if (!target.querySelector('iframe')) return;
+    metric('payment_form_mounted');
+    stop();
+  });
+  const timeout = setTimeout(() => observer.disconnect(), 15000);
+  const stop = () => { observer.disconnect(); clearTimeout(timeout); };
+  observer.observe(target, { childList: true, subtree: true });
+  return stop;
+}
+
+async function mountNuiteePayment(co, target) {
+  const stop = trackNuiteeForm($(target));
+  try {
+    await new window.LiteAPIPayment({
+      publicKey: co.publicKey,
+      appearance: { theme: 'flat' },
+      options: { business: { name: 'DíasLibres' } },
+      targetElement: target,
+      secretKey: co.secretKey,
+      returnUrl: co.returnUrl,
+    }).handlePayment();
+  } catch (err) {
+    stop();
+    throw err;
+  }
+}
+
 // Oculta los datos del cliente y muestra el formulario de tarjeta (o al revés).
 function showPayForm(on) {
-  for (const el of bookForm.querySelectorAll('label, #bookNote')) el.hidden = on;
-  if (on) $('#roomBox').hidden = true;
+  for (const el of bookForm.querySelectorAll(':scope > label')) el.hidden = on || state.booking.reviewing;
+  $('#roomBox').hidden = on || state.booking.reviewing || !$('#roomBox').querySelector('[name="room"]');
+  $('#bookEdit').hidden = on || !state.booking.reviewing;
   $('#payBox').hidden = !on;
   $('#bookConfirm').hidden = on || state.bookingBlocked;
   if (!on) $('#paymentElement').innerHTML = '';
 }
 
+function setHotelReview(reviewing) {
+  state.booking.reviewing = reviewing;
+  const review = $('#bookReview');
+  review.hidden = !reviewing;
+  review.textContent = reviewing ? `${bookForm.name.value.trim()} · ${bookForm.email.value.trim()} · ${t('Habitaciones')}: ${bookForm.units.value}` : '';
+  $('#bookTitle').textContent = reviewing ? t('Revisa tu reserva') : state.booking.isFlight ? t('Reservar vuelo') : t('Reservar hotel');
+  $('#bookConfirm').textContent = state.booking.pays ? t(reviewing ? 'Continuar al pago' : 'Revisar y pagar') : t('Confirmar reserva');
+  showPayForm(false);
+}
+
 async function startPayment() {
+  metric('checkout_start');
   const co = await api('/api/checkout', {
     method: 'POST',
     body: JSON.stringify({ ...bookingRequest(), expectedTotal: state.booking.total, name: bookForm.name.value, email: bookForm.email.value }),
-  });
+  }).catch((err) => { metric('checkout_error'); throw err; });
   store.set('dl-email', bookForm.email.value.trim());
   $('#payHint').innerHTML = t('Total a pagar: <b>{total}</b>', { total: eur2(co.total) }) + ' · ' + t('código {code}', { code: esc(co.code) }) +
     (co.publicKey === 'sandbox' ? '<br>' + t('Entorno de pruebas: usa la tarjeta <b>4242 4242 4242 4242</b>, cualquier fecha futura y cualquier CVC.') : '');
   showPayForm(true);
   try {
     await loadPaymentSdk();
+    await mountNuiteePayment(co, '#paymentElement');
   } catch {
+    metric('payment_form_error');
     showPayForm(false);
     throw new Error(t('No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.'));
   }
-  // La pasarela muestra el formulario de tarjeta y, al pagar, vuelve a returnUrl.
-  new window.LiteAPIPayment({
-    publicKey: co.publicKey,
-    appearance: { theme: 'flat' },
-    options: { business: { name: 'DíasLibres' } },
-    targetElement: '#paymentElement',
-    secretKey: co.secretKey,
-    returnUrl: co.returnUrl,
-  }).handlePayment();
 }
 
 // Al volver de pagar: /?pago=<id> → confirmar la reserva.
 async function finishPayment(id) {
+  metric('payment_return');
   history.replaceState(null, '', location.pathname);
   toast(t('Confirmando tu reserva…'));
   try {
@@ -1222,18 +1278,28 @@ async function finishPayment(id) {
 
 onSend(bookForm, async () => {
   const btn = $('#bookConfirm');
+  if (btn.disabled || btn.hidden) return;
+  if (state.booking.pays && !state.booking.reviewing) {
+    $('#bookError').hidden = true;
+    setHotelReview(true);
+    btn.focus();
+    return;
+  }
   btn.disabled = true;
   btn.textContent = state.booking.pays ? t('Preparando el pago…') : t('Reservando…');
   if (state.booking.pays) {
     try {
       await startPayment();
     } catch (err) {
-      if (err.body?.newTotal != null) await refreshQuote();
+      if (err.body?.newTotal != null) {
+        setHotelReview(false);
+        await refreshQuote();
+      }
       $('#bookError').textContent = err.message;
       $('#bookError').hidden = false;
     } finally {
       btn.disabled = false;
-      btn.textContent = t('Pagar y reservar');
+      btn.textContent = t(state.booking.reviewing ? 'Continuar al pago' : 'Revisar y pagar');
     }
     return;
   }
@@ -1737,37 +1803,41 @@ function flightError(msg) {
   $('#flightError').hidden = !msg;
 }
 function showFlightPay(on) {
-  $('#flightFields').hidden = on;
+  $('#flightFields').hidden = on || !!state.flight?.reviewing;
+  $('#flightEdit').hidden = on || !state.flight?.reviewing;
   $('#flightPayBox').hidden = !on;
   if (!on) $('#flightPayment').innerHTML = '';
 }
 
+function setFlightReview(reviewing) {
+  state.flight.reviewing = reviewing;
+  const review = $('#flightReview');
+  review.hidden = !reviewing;
+  review.textContent = reviewing ? [...flightCustomer().passengers.map(p => `${p.firstName} ${p.lastName}`), flightForm.email.value.trim()].join(' · ') : '';
+  $('h2', flightForm).textContent = t(reviewing ? 'Revisa tu reserva' : 'Reservar vuelo');
+  $('#flightConfirm').textContent = t(reviewing ? 'Continuar al pago' : 'Revisar y pagar');
+  showFlightPay(false);
+}
+
 // Total a pagar, gastos de emisión y quién hace el cargo.
-function flightPayHint(co, sandbox) {
+function flightPayHint(co, sandbox, reviewedTotal) {
   const fee = co.total - co.searchTotal;
   return t('Total a pagar: <b>{total}</b>', { total: eur2(co.total) }) +
     (Math.abs(fee) > 0.01 ? ' ' + t('(incluye {fee} de gastos de emisión del billete)', { fee: eur2(fee) }) : '') +
     ' · ' + t('código {code}', { code: esc(co.code) }) +
+    (Math.abs(co.total - reviewedTotal) > 0.01 ? '<br>' + t('El precio ha cambiado desde la búsqueda (antes {price}).', { price: eur2(reviewedTotal) }) : '') +
     '<br>' + t('El cargo lo hace Nuitée, el proveedor de los billetes, y aparecerá a su nombre en tu tarjeta.') +
     (sandbox ? '<br>' + t('Entorno de pruebas: usa la tarjeta <b>4242 4242 4242 4242</b>, cualquier fecha futura y cualquier CVC.') : '');
 }
 
 // Sin clave de Stripe en el prebook: la pasarela de LiteAPI (la de los hoteles) muestra la tarjeta y su propio botón de pagar.
 async function payFlightWithWrapper(co) {
-  state.flight.checkout = co;
-  await loadPaymentSdk().catch(() => { throw new Error(t('No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.')); });
+  await loadPaymentSdk();
   showFlightPay(true);
   $('#flightConfirm').hidden = true;
   $('#flightTotal').textContent = eur2(co.total);
-  $('#flightPayHint').innerHTML = flightPayHint(co, co.publicKey === 'sandbox');
-  new window.LiteAPIPayment({
-    publicKey: co.publicKey,
-    appearance: { theme: 'flat' },
-    options: { business: { name: 'DíasLibres' } },
-    targetElement: '#flightPayment',
-    secretKey: co.secretKey,
-    returnUrl: co.returnUrl,
-  }).handlePayment();
+  $('#flightPayHint').innerHTML = flightPayHint(co, co.publicKey === 'sandbox', state.flight.total);
+  await mountNuiteePayment(co, '#flightPayment');
 }
 
 async function openFlightBooking(trip, data) {
@@ -1783,11 +1853,10 @@ async function openFlightBooking(trip, data) {
   $('#flightTotal').textContent = '…';
   $('#flightExtra').hidden = true;
   flightError('');
-  showFlightPay(false);
+  setFlightReview(false);
   const btn = $('#flightConfirm');
   btn.hidden = false;
   btn.disabled = true;
-  btn.textContent = t('Continuar al pago');
   flightDialog.showModal();
   try {
     const v = await api('/api/flights/quote', { method: 'POST', body: JSON.stringify({ offerId: trip.offerId }) });
@@ -1808,6 +1877,10 @@ async function openFlightBooking(trip, data) {
   }
 }
 $('#flightCancel').addEventListener('click', () => flightDialog.close());
+$('#flightEdit').addEventListener('click', () => {
+  setFlightReview(false);
+  flightForm.email.focus();
+});
 
 function flightCustomer() {
   const passengers = [...flightForm.querySelectorAll('[data-pax]')].map((fs) => {
@@ -1819,7 +1892,6 @@ function flightCustomer() {
 
 let stripePromise;
 function loadStripe() {
-  metric('checkout_start');
   stripePromise ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://js.stripe.com/v3/';
@@ -1833,21 +1905,36 @@ function loadStripe() {
 onSend(flightForm, async () => {
   const f = state.flight;
   const btn = $('#flightConfirm');
+  if (btn.disabled || btn.hidden) return;
   flightError('');
+  if (!f.reviewing) {
+    setFlightReview(true);
+    btn.focus();
+    return;
+  }
   btn.disabled = true;
   // Paso 2: pagar con la tarjeta (Stripe lleva al cliente de vuelta a /?vuelo=<id>).
   if (f.checkout) {
     btn.textContent = t('Procesando el pago…');
-    const { error } = await f.stripe.confirmPayment({ elements: f.elements, confirmParams: { return_url: f.checkout.returnUrl } });
-    flightError(error?.message || t('No se pudo completar el pago.'));
-    btn.disabled = false;
-    btn.textContent = t('Pagar {total}', { total: eur2(f.checkout.total) });
+    try {
+      const { error } = await f.stripe.confirmPayment({ elements: f.elements, confirmParams: { return_url: f.checkout.returnUrl } });
+      if (error) throw error;
+    } catch (err) {
+      metric('payment_error');
+      flightError(err.message || t('No se pudo completar el pago.'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t('Pagar {total}', { total: eur2(f.checkout.total) });
+    }
     return;
   }
   // Paso 1: bloquear la tarifa con los datos de los pasajeros y preparar el pago.
   btn.textContent = t('Reservando la tarifa…');
+  metric('checkout_start');
+  let checkoutPrepared = false;
   try {
     const co = await api('/api/flights/checkout', { method: 'POST', body: JSON.stringify({ offerId: f.trip.offerId, adults: f.adults, ...flightCustomer() }) });
+    checkoutPrepared = true;
     store.set('dl-email', flightForm.email.value.trim());
     if (!co.publishableKey) return await payFlightWithWrapper(co);
     await loadStripe().catch(() => { throw new Error(t('No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.')); });
@@ -1856,12 +1943,27 @@ onSend(flightForm, async () => {
     const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     f.elements = f.stripe.elements({ clientSecret: co.secretKey, appearance: { theme: dark ? 'night' : 'stripe' }, locale: LANG });
     showFlightPay(true);
-    f.elements.create('payment').mount('#flightPayment');
+    const payment = f.elements.create('payment');
+    payment.on('ready', () => metric('payment_form_mounted'));
+    payment.on('loaderror', () => {
+      metric('payment_form_error');
+      flightError(t('No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.'));
+      btn.disabled = true;
+    });
+    payment.mount('#flightPayment');
     $('#flightTotal').textContent = eur2(co.total);
-    $('#flightPayHint').innerHTML = flightPayHint(co, !!state.data?.live?.sandbox);
+    $('#flightPayHint').innerHTML = flightPayHint(co, co.publicKey === 'sandbox', f.total);
     btn.textContent = t('Pagar {total}', { total: eur2(co.total) });
   } catch (err) {
-    flightError(err.message);
+    if (checkoutPrepared) {
+      metric('payment_form_error');
+      f.checkout = null;
+      showFlightPay(false);
+      btn.hidden = false;
+    } else {
+      metric('checkout_error');
+    }
+    flightError(checkoutPrepared ? t('No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.') : err.message);
     btn.textContent = t('Continuar al pago');
   } finally {
     btn.disabled = false;
@@ -1870,9 +1972,10 @@ onSend(flightForm, async () => {
 
 // Al volver de pagar: /?vuelo=<id> → confirmar el billete con la aerolínea.
 async function finishFlightPayment(id, redirectStatus) {
+  metric('payment_return');
   history.replaceState(null, '', location.pathname);
   setView('mine');
-  if (redirectStatus === 'failed') { toast(t('El pago no se ha completado. No se ha hecho ningún cargo.')); return; }
+  if (redirectStatus === 'failed') { metric('payment_error'); toast(t('El pago no se ha completado. No se ha hecho ningún cargo.')); return; }
   toast(t('Confirmando tu billete con la aerolínea…'));
   try {
     const b = await api(`/api/flights/checkout/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: '{}' });
@@ -1991,7 +2094,7 @@ filters.checkIn.max = addDays(filters.checkIn.min, 330);
   } catch { /* datalist opcional */ }
   await configReady;
   const params = new URLSearchParams(location.search);
-  if (params.has('escape')) {
+  if (params.has('escape') || params.has('tripHotel')) {
     filters.destination.value = (params.get('destination') || '').slice(0, 120);
     filters.checkIn.value = params.get('checkIn') || '';
     filters.nights.value = Math.max(1, Math.min(14, Number(params.get('nights')) || 2));
@@ -2003,8 +2106,8 @@ filters.checkIn.max = addDays(filters.checkIn.min, 330);
     filters.origin.value = (params.get('origin') || '').slice(0, 120);
     filters.destination.value = (params.get('destination') || '').slice(0, 120);
     filters.date.value = params.get('date') || '';
-    filters.returnDate.value = '';
-    filters.passengers.value = '1';
+    filters.returnDate.value = params.get('returnDate') || '';
+    filters.passengers.value = /^[1-6]$/.test(params.get('adults') || '') ? params.get('adults') : '1';
     setManual(true);
   }
   if (params.get('pago')) return finishPayment(params.get('pago'));
