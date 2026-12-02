@@ -522,6 +522,7 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
   ].filter(Boolean).join('\n  ');
   let out = translateHtml(html, lang)
+    .replace(/^[ \t]*<meta (?:property="og:(?:type|site_name)"|name="twitter:card") content="[^"]*" \/>\r?\n/gm, '')
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(page.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(page.description)}" />\n  ${head}`)
     .replace('href="/" data-view="hotels" data-home', `href="${homeUrl(lang)}" data-view="hotels" data-home`)
@@ -548,7 +549,7 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
     if (guide) out = out.replace('<section id="escapeFeatured"', () => `${guide}<section id="escapeFeatured"`);
     if (!active) out = out.replace('<section id="escapeFeatured"', '<section id="escapeFeatured" hidden');
   } else if (page.homeCampaign?.christmas) {
-    out = out.replace(/<img src="\/img\/hero\.jpg"[^>]*>/, '<img src="/img/navidad-2026.jpg" width="1200" height="600" alt="" fetchpriority="high" />');
+    out = out.replace(/<img src="\/img\/hero\.jpg"[^>]*>/, '<img src="/img/navidad-2026.jpg" width="1200" height="600" alt="" loading="lazy" decoding="async" />');
     if (lang === 'es') {
       out = out
         .replace(/<h1>[\s\S]*?<\/h1>/, '<h1>Viajes de Navidad y escapadas a la nieve</h1>')

@@ -69,7 +69,7 @@ h1,h2,h3,.logo { font-family:inherit; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 @media(max-width:1100px) { .topbar { gap:14px; }.hero { padding-left:32px; padding-right:32px; }.hero-intro { gap:28px; }.hero h1 { font-size:46px; }.travel-benefits { margin:0 -32px; gap:25px; }.hero-visual strong { font-size:17px; }.hero-visual>img { height:320px; }.travel-steps { gap:22px; }.travel-steps h2 { font-size:26px; } }
 @media(max-width:760px) {
- .topbar { min-height:70px; padding:18px 24px; gap:10px; flex-wrap:wrap; }.logo { font-size:23px; margin-right:auto; }.tabs { order:4; position:fixed; bottom:0; left:0; right:0; z-index:40; display:flex; background:var(--surface); padding:9px 12px calc(9px + env(safe-area-inset-bottom)); margin:0; gap:4px; border-top:1px solid var(--border); border-radius:0; width:100%; }.tabs button { flex:1; padding:6px 2px; font-size:12px; }.tabs svg { display:none; }body { padding-bottom:72px; }
+ .topbar { min-height:70px; padding:18px 24px; gap:10px; flex-wrap:wrap; }.logo { font-size:23px; margin-right:auto; }.tabs { order:4; position:fixed; bottom:0; left:0; right:0; z-index:40; display:flex; background:var(--surface); padding:9px 12px calc(9px + env(safe-area-inset-bottom)); margin:0; gap:4px; border-top:1px solid var(--border); border-radius:0; width:100%; }.tabs button { flex:1; min-height:44px; padding:6px 2px; font-size:12px; }.tabs svg { display:none; }body { padding-bottom:72px; }
  .theme-toggle { width:30px; height:30px; }.lang-menu summary { padding:0 7px; border:0; }.lang-menu summary svg { display:none; }
  .hero { padding:0 24px 24px; }.hero-intro { position:relative; display:flex; flex-direction:column; padding:24px 0; gap:0; }.hero-copy { display:contents; }.eyebrow { order:0; font-size:10px; margin-bottom:16px; }.hero h1 { order:1; font-size:38px; letter-spacing:-1px; margin-bottom:16px; }.hero .sub { order:2; font-size:15px; margin-bottom:16px; }.hero-visual { order:3; width:100%; margin-bottom:16px; border-radius:18px; }.hero-visual>img { height:174px; }.hero-visual figcaption { display:none; }.hero .ai-box { order:4; width:100%; padding:18px; gap:14px; }.ai-actions { flex-direction:column; align-items:stretch; }.ai-actions .ai-badge { font-size:12px; }.ai-actions .btn.primary { width:100%; }.ai-box input { font-size:13px; }.manual-links { order:5; margin-top:16px; font-size:14px; }.manual-links > span { display:none; }
  .travel-benefits { display:none; }.ideas-heading { margin:12px 0 16px; }.ideas-heading h2 { font-size:23px; }.ideas-heading p { display:none; }#examples { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }#examples .ex-card img { height:126px; }#examples .ex-card>span { padding:14px; }#examples .ex-card b { font-size:15px; }#examples .ex-card small { display:none; }.travel-steps { grid-template-columns:1fr; gap:18px; padding:28px 20px; margin-top:20px; background:#eaf3fe; border-radius:16px; }.travel-steps h2 { font-size:22px; }.travel-steps h3 { font-size:18px; margin:4px 0; }.travel-steps p { font-size:13px; }.travel-steps>div:not(:first-child) { display:none; }.footer { margin-bottom:0; }.hotel-panel { padding:20px; }.hotel-cal { padding:12px; }.cal-grid { gap:4px; }.day { min-height:44px; }
@@ -150,6 +150,7 @@ h1,h2,h3,.logo { font-family:inherit; }
 .home-first-look #escapeStatus { font-size:13px; margin:0 0 10px; }
 .home-first-look .escape-list { grid-template-columns:minmax(0,1fr); gap:8px; }
 .home-first-look .escape-card { padding:12px; border-radius:12px; }
+.home-first-look .escape-card img { height:112px; margin-bottom:8px; }
 .home-first-look .escape-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 12px; }
 .home-first-look .escape-summary h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
 .home-first-look .escape-dates { grid-column:1; margin:0; font-size:14px; color:var(--text-2); }
@@ -165,13 +166,11 @@ h1,h2,h3,.logo { font-family:inherit; }
 .home-page .home-promo-card { grid-template-rows:clamp(42px,5vw,72px) 1fr; }
 .home-page .home-promo-cards { margin-bottom:12px; }
 @media(max-width:760px) {
-  .home-first-look { display:contents; }
-  .home-first-look .escape-featured { order:2; width:100%; margin:0 0 16px; }
-  .home-page .quick-search { order:3; width:100%; }
-  .home-page .home-promo-cards { order:4; margin-top:16px; }
-  .home-first-look .hero-visual { order:5; }
-  .home-page .escape-ai { order:6; width:100%; }
-  .home-page .manual-links { order:7; }
+  .home-page .home-promo-cards { order:3; }
+  .home-page .quick-search { order:4; }
+  .home-page .escape-ai { order:5; width:100%; }
+  .home-page .manual-links { order:6; }
+  .home-first-look { order:7; margin-top:24px; }
 }
 
 /* Holiday accents keep the offer cards and search fields on solid surfaces. */

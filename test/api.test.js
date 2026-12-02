@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../server.js';
 import { BookingStore } from '../src/store.js';
 import { localParse } from '../src/ai.js';
+import { todayISO } from '../src/availability.js';
 
 delete process.env.ANTHROPIC_API_KEY;
 let server, base, app;
@@ -84,7 +85,9 @@ test('búsqueda IA (intérprete local) entiende frases en español', async () =>
   assert.equal(r.body.nights, 7);
   assert.equal(r.body.sort, 'price');
   assert.ok(r.body.tags.includes('playa'));
-  assert.match(r.body.checkIn, /-12-01$/);
+  const today = todayISO();
+  assert.match(r.body.checkIn, /-12-\d{2}$/);
+  assert.equal(r.body.checkIn, today.slice(5, 7) === '12' ? today : today.slice(0, 4) + '-12-01');
 
   const fl = localParse('vuelos de Madrid a Roma por menos de 120 euros');
   assert.equal(fl.kind, 'flight');

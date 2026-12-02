@@ -44,14 +44,18 @@ const state = {
 // Aggregate first-party actions, without cookies, visitor IDs, URLs or search text.
 function metric(event) {
   if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
-  fetch('/api/metrics', {method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event})}).catch(()=>{});
+  fetch('/api/metrics', {method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event})}).catch(()=>{});
 }
 metric('page_view');
 const campaign = new URLSearchParams(location.search);
-if (campaign.get('utm_campaign') === 'escapadas_3_dias' && campaign.get('utm_medium') === 'organic') {
+const taggedOrganic =
+  (campaign.get('utm_campaign') === 'escapadas_3_dias' && campaign.get('utm_medium') === 'organic') ||
+  (campaign.get('utm_campaign') === 'primera_reserva' && campaign.get('utm_medium') === 'organic_social');
+if (taggedOrganic) {
   switch (campaign.get('utm_source')) {
     case 'instagram': metric('organic_instagram'); break;
     case 'facebook': metric('organic_facebook'); break;
+    case 'tiktok': metric('organic_tiktok'); break;
     case 'gusansoft': metric('organic_gusansoft'); break;
     case 'community': metric('organic_community'); break;
   }

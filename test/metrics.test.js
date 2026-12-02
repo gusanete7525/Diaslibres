@@ -49,7 +49,7 @@ test('el informe contabiliza reservas pagadas por fecha de pago y separa cancela
     const event = await fetch(base + '/api/metrics', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event: 'organic_instagram' }),
+      body: JSON.stringify({ event: 'organic_tiktok' }),
     });
     assert.equal(event.status, 204);
     const weekly = await fetch(base + '/api/admin/metrics').then(response => response.json());
@@ -57,7 +57,7 @@ test('el informe contabiliza reservas pagadas por fecha de pago y separa cancela
     assert.equal(weekly.days, 7);
     assert.deepEqual([weekly.paidBookings, weekly.paidHotels, weekly.paidFlights, weekly.cancelledPaidBookings], [2, 1, 1, 1]);
     assert.equal(monthly.paidBookings, 3);
-    assert.ok(weekly.rows.some(row => row.event === 'organic_instagram' && row.count === 1));
+    assert.ok(weekly.rows.some(row => row.event === 'organic_tiktok' && row.count === 1));
     assert.equal((await fetch(base + '/api/admin/metrics?days=999')).status, 400);
   } finally {
     server.closeAllConnections();

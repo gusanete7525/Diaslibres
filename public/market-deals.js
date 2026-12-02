@@ -1,3 +1,5 @@
+import { hasNavigationQuery } from './landing-query.js';
+
 const lang = document.documentElement.lang || 'es';
 const dict = lang === 'es' ? {} : await import(`/i18n/${lang}.js`).then(m => m.default, () => ({}));
 const t = (s, vars = {}) => Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, v), dict[s] || s);
@@ -53,7 +55,7 @@ async function load() {
     if (!section.hidden) status.textContent = err.name === 'TimeoutError' ? t('La consulta está tardando. Puedes continuar en Buscar vuelos.') : err.message;
   }
 }
-if (section && (!document.body.dataset.startView || (document.body.dataset.seasonal === 'navidad' && document.body.dataset.seasonalActive === 'true')) && !location.search) {
+if (section && (!document.body.dataset.startView || (document.body.dataset.seasonal === 'navidad' && document.body.dataset.seasonalActive === 'true')) && !hasNavigationQuery(location.search)) {
   if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
   else setTimeout(load, 0);
 }

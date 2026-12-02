@@ -33,7 +33,7 @@ Objetivo: primera reserva real atribuible. Presupuesto publicitario: 0 €. No p
 
 Enlace Instagram: https://diaslibre.com/?utm_source=instagram&utm_medium=organic_social&utm_campaign=primera_reserva&utm_content=dia01
 
-Cambiar utm_source a tiktok o facebook y utm_content a cada pieza. Confirmar que las estadísticas existentes conservan atribución UTM; si no, implementar y probar antes de interpretar resultados. Medir semanalmente alcance, clics, visitas, búsquedas, inicios de reserva y reservas confirmadas. No contar pagos de sandbox como ventas.
+Cambiar utm_source a tiktok o facebook y utm_content a cada pieza. El informe privado cuenta las páginas de entrada etiquetadas por canal. Las ventas se cuentan por fecha de pago a partir de la confirmación del proveedor. Los contadores son agregados y no vinculan una reserva individual a su canal. Medir semanalmente alcance, clics, visitas, búsquedas, inicios de reserva y reservas confirmadas. No contar pagos de sandbox como ventas.
 
 Publicar de forma nativa y gratuita en las cuentas oficiales, respetando reglas de grupos y plataformas; no realizar spam. Priorizar una pieza reutilizable por día. Antes de publicar ofertas con precio, comprobar disponibilidad, fechas, ocupación, moneda, tasas y transporte, y enlazar a nueva cotización. No afirmar descuentos sin evidencia.
 

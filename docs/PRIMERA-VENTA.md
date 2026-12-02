@@ -59,3 +59,16 @@ Si hay visitas sin búsquedas, probar otro ejemplo y revisar el buscador móvil.
 2. Probar con proveedor en sandbox, base de datos separada y un buzón de pruebas. Completar un pago de prueba de hotel y vuelo, revisar la confirmación y el localizador, abrir «Mis reservas», cancelar según la tarifa y comprobar el correo correspondiente. Comprobar también un pago abandonado, un reintento y el aviso al administrador.
 3. Ejecutar `npm ci`, `npm test` y la comprobación en navegador móvil y escritorio. Verificar el informe protegido, el total de una cotización, el canonical de /escapadas con UTM y las rutas de Navidad y vuelos.
 4. Promover el mismo artefacto probado. Comprobar salud, cotización, assets y páginas principales desde el dominio. Revertir a la versión guardada si falla una comprobación crítica. Revisar la entrega de correo y Search Console desde sus paneles.
+
+### Reversión
+
+Con autorización para desplegar, anotar el identificador de despliegue y SHA actualmente servidos, confirmar la plataforma que responde al dominio y conservar ese artefacto. Preparar la versión candidata en un servicio de pruebas con variables y almacenamiento separados. El cambio no introduce migraciones de esquema.
+
+Si fallan salud, cotización, confirmación, cancelación o entrega de correo tras la promoción, restaurar el artefacto anterior mediante la función de rollback de la plataforma, conservando el almacenamiento de reservas para evitar perder pagos. Comprobar de nuevo salud, rutas y cotización. Conciliar las reservas pendientes con Nuitée antes de repetir un pago o una cancelación. Las comprobaciones de producción anteriores al permiso se limitan a peticiones públicas de lectura.
+
+### Resultado de validación del 2 de diciembre de 2026
+
+- `npm test`: 125 pruebas correctas. Las pruebas de reservas, pagos, cancelaciones y correo usan dobles de prueba. Se verificaron también los siete idiomas, datos estructurados y sitemap.
+- Chromium: 320, 360, 390 (oscuro), 768 y 1440 px. Se comprobaron los tres modos de búsqueda, el enlace directo de la oferta, el importe y las tasas, el contador TikTok y la ausencia de desplazamiento horizontal. Las tarjetas del navegador usaron una respuesta de prueba.
+- El dominio público respondió 200 en salud, robots, sitemap, escapadas y Navidad. El sitemap enlazó siete archivos y la API pública devolvió cuatro ofertas de alojamiento. Estas consultas fueron de lectura.
+- El candidato está disponible en local en el puerto 4319. La previsualización no dispone de proveedor ni de correo externos. Queda pendiente recorrer hotel, vuelo, pago, confirmación, correo y cancelación con la clave sandbox de Nuitée y un buzón de pruebas. No se ha registrado una primera venta ni se ha publicado la campaña desde este trabajo.

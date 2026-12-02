@@ -16,6 +16,7 @@ const funnel = {
 const acquisition = {
   organic_instagram: 'Instagram',
   organic_facebook: 'Facebook',
+  organic_tiktok: 'TikTok',
   organic_gusansoft: 'Gusansoft',
   organic_community: 'Comunidades',
 };
@@ -54,7 +55,7 @@ export function metricsHtml(data) {
   <h2>Uso y pasos de reserva</h2>
   ${table('Acción', eventRows(funnel))}
   <p>Las páginas vistas pueden repetirse. Las consultas incluyen filtros y búsquedas automáticas. Los eventos de pago miden interacciones y pueden repetirse. El inicio de pago se registraba originalmente al cargar el formulario.</p>
-  <h2>Campaña orgánica de escapadas de 3 días</h2>
+  <h2>Campañas orgánicas</h2>
   ${table('Canal etiquetado', eventRows(acquisition))}
   <p>Visitas a enlaces etiquetados. Se guardan el día, la acción y su contador agregado.</p>
   <h2>Visibilidad en Google</h2>

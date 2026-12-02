@@ -53,6 +53,7 @@ export function createApp({
   live = process.env.LITEAPI_KEY?.trim() ? new LiteApi({ key: process.env.LITEAPI_KEY }) : null,
   // 'customer': paga el cliente con su tarjeta (pasarela de LiteAPI). 'account': se
   // carga a la cuenta de LiteAPI del titular de la clave.
+  preview = process.env.DIASLIBRES_PREVIEW === '1',
   livePayment = process.env.LITEAPI_PAYMENT === 'account' ? 'account' : 'customer',
   mailer = new Mailer(),
   accounts = new Accounts({ store, mailer }),
@@ -62,6 +63,7 @@ export function createApp({
   // Cada cuánto se revisan los pagos que se quedaron a medias (0 = nunca; las pruebas lo llaman a mano).
   reconcileEveryMs = 15 * 60 * 1000,
 } = {}) {
+  if (preview && live && !live.sandbox) throw new Error('La previsualización requiere una clave LiteAPI de sandbox.');
   // Los emails se envían en segundo plano: nunca retrasan ni deshacen una reserva.
   const notify = (fn, b) => { if (b && mailer?.[fn]) Promise.resolve().then(() => mailer[fn](b)).catch(() => {}); };
   const app = express();
@@ -71,6 +73,7 @@ export function createApp({
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+    if (preview) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
   });
   const aiLimit = rateLimit({ max: limits.aiSearch, windowMs: limits.windowMs, message: 'Has hecho muchas búsquedas seguidas. Prueba dentro de unos minutos.' });
@@ -204,7 +207,7 @@ export function createApp({
   // Una vez al día como mucho (o si hay páginas nuevas), solo con dominio propio (SITE_URL).
   async function submitIndexNow(fetchImpl = globalThis.fetch) {
     const site = process.env.SITE_URL?.trim().replace(/\/$/, '');
-    if (!site) return { sent: 0 };
+    if (preview || !site) return { sent: 0 };
     await statsLoaded;
     const urls = LANG_CODES.flatMap((l) => [...sitemap(site, l, statsOf).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&')));
     const last = (await store.kvList?.('indexnow:last'))?.[0]?.[1];

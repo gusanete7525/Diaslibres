@@ -1,3 +1,5 @@
+import { hasNavigationQuery } from './landing-query.js';
+
 const lang = document.documentElement.lang || 'es';
 const dict = lang === 'es' ? {} : await import(`/i18n/${lang}.js`).then(m => m.default, () => ({}));
 const t = (s, vars = {}) => Object.entries(vars).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), dict[s] || s);
@@ -95,7 +97,7 @@ async function discover(scroll = false) {
     const trips = [];
     for (const offer of data.results) {
       const card = element('article', '', list, 'escape-card');
-      if (!preview && offer.photo?.startsWith('https://')) {
+      if (offer.photo?.startsWith('https://')) {
         const image = document.createElement('img');
         image.src = offer.photo; image.alt = offer.name; image.loading = 'lazy'; image.width = 400; image.height = 160;
         card.append(image);
@@ -104,20 +106,20 @@ async function discover(scroll = false) {
       element('h3', offer.city, summary);
       element('p', `${date(offer.checkIn)} – ${date(offer.checkOut)} · ${data.nights} ${t('noches')}`, summary, 'escape-dates');
       element('p', money(offer.total), summary, 'escape-total');
+      element('small', t('Total a pagar online · 2 adultos · 1 habitación'), card);
+      for (const tax of offer.payAtHotel) element('small', `${t('A pagar en el hotel')}: ${tax.amount} ${tax.currency} · ${tax.description}`, card);
+      if (offer.knownTotal > offer.total) element('small', t('Total con tasas conocidas: {price}', { price: money(offer.knownTotal) }), card);
       const details = preview ? element('details', '', card, 'escape-card-details') : card;
       if (preview) element('summary', t('Ver detalles del hotel'), details);
       element('p', offer.name, details);
-      element('small', t('Total a pagar online · 2 adultos · 1 habitación'), details);
       if (offer.promotion?.percent > 0 && offer.promotion.originalTotal > offer.total) {
         element('small', t('Descuento verificado: {percent}% · antes {price}', { percent: offer.promotion.percent, price: money(offer.promotion.originalTotal) }), details, 'market-discount');
       }
       if (offer.roomName) element('small', offer.roomName, details);
-      for (const tax of offer.payAtHotel) element('small', `${t('A pagar en el hotel')}: ${tax.amount} ${tax.currency} · ${tax.description}`, details);
-      if (offer.knownTotal > offer.total) element('small', t('Total con tasas conocidas: {price}', { price: money(offer.knownTotal) }), details);
       element('small', t('Comprobado a las {time}. Precio sujeto a disponibilidad; se vuelve a comprobar antes de pagar.', { time: new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(offer.checkedAt)) }), details);
       const url = new URL(location.pathname, location.origin);
       url.search = new URLSearchParams({ escape: offer.id, destination: offer.city, checkIn: offer.checkIn, nights: data.nights });
-      const link = element('a', t('Ver disponibilidad y precio actual'), details, 'btn primary');
+      const link = element('a', t('Ver disponibilidad y precio actual'), card, 'btn primary');
       link.href = url.href;
       // Only verified production offers matching the visible cards get structured prices.
       if (!data.sandbox) trips.push({ '@type': 'TouristTrip', name: `${offer.city} · ${data.days} ${t('Días')}`, touristType: t('2 adultos'), itinerary: { '@type': 'Place', name: offer.city }, offers: { '@type': 'Offer', price: offer.total, priceCurrency: 'EUR', url: url.href, description: t('Total a pagar online · 2 adultos · 1 habitación'), validFrom: offer.checkedAt } });
@@ -157,7 +159,7 @@ document.getElementById('europa-en-navidad')?.addEventListener('click', async ev
   }
 });
 // Load after the first paint; never delay the initial page or booking return.
-if ((!document.body.dataset.startView || activeSeason) && !location.search) {
+if ((!document.body.dataset.startView || activeSeason) && !hasNavigationQuery(location.search)) {
   if ('requestIdleCallback' in window) requestIdleCallback(() => discover(), { timeout: 1500 });
   else setTimeout(() => discover(), 0);
 } else {
