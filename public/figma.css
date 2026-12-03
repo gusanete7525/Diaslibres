@@ -301,3 +301,17 @@ h1,h2,h3,.logo { font-family:inherit; }
  .hero .escape-form { grid-template-columns:minmax(0,1fr); }
  .hero .escape-range > div { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Search landings put the selected destination and rates ahead of inspiration. */
+.focused-search .hero-intro { display:block; max-width:860px; padding-block:clamp(20px,4vw,48px); }
+.focused-search .hero-copy { display:block; }
+.focused-search .hero h1 { font-size:clamp(30px,5vw,52px); }
+.focused-search .hero :is(.eyebrow,.hero-visual,.travel-benefits,.escape-ai,.manual-links,.escape-featured,.ideas-heading,#examples,.travel-steps,#forYou) { display:none; }
+.focused-search .search-modes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.focused-search .search-modes button[hidden] { display:none; }
+.focused-search .search-scope { grid-column:1/-1; margin:0; color:var(--text); font-weight:700; }
+.focused-search .quick-form > .escape-scope { margin:0; }
+.focused-search .landing-results > .seo-intro { padding:24px; }
+.focused-search[data-view=mine] .landing-results { display:none; }
+.focused-search #manualToggle { display:inline-flex; }
+.focused-search:not(.manual-open) #filters { display:none; }

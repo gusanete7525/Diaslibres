@@ -195,3 +195,25 @@ test('la previsualización bloquea claves reales y pide que no se indexe', async
     await new Promise(resolve => preview.close(resolve));
   }
 });
+
+test('páginas comerciales: búsqueda, filtros y rutas preparados antes del primer resultado', async () => {
+  for (const [slug, city] of [['costa-adeje', 'Costa Adeje'], ['magaluf', 'Magaluf']]) {
+    const path = '/en/hotels/' + slug + '/all-inclusive';
+    const { body, status } = await html(path);
+    assert.equal(status, 200);
+    assert.equal(canonical(body), base + path);
+    assert.match(body, /<body data-start-view="hotels"[^>]+&quot;board&quot;:&quot;AI&quot;[^>]+class="focused-search"/);
+    assert.match(body, new RegExp('<form id="quickHotel" class="escape-form quick-form">[\\s\\S]*?name="destination" value="' + city + '"'));
+    assert.equal((body.match(new RegExp('name="destination" value="' + city + '"', 'g')) || []).length, 3);
+    assert.match(body, /id="results" class="results" aria-live="polite"><\/div><section class="seo-intro">/);
+  }
+  for (const [slug, city] of [['ibiza', 'Ibiza'], ['londres', 'Londres']]) {
+    const path = '/vuelos/madrid-' + slug;
+    const { body, status } = await html(path);
+    assert.equal(status, 200);
+    assert.equal(canonical(body), base + path);
+    assert.match(body, /<body data-start-view="flights" class="focused-search"/);
+    assert.match(body, new RegExp('<form id="quickFlight" class="escape-form quick-form">[\\s\\S]*?name="origin" value="Madrid"[\\s\\S]*?name="destination" value="' + city + '"'));
+  }
+  assert.doesNotMatch((await html('/')).body, /class="focused-search"/);
+});

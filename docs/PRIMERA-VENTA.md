@@ -72,3 +72,9 @@ Si fallan salud, cotización, confirmación, cancelación o entrega de correo tr
 - Chromium: 320, 360, 390 (oscuro), 768 y 1440 px. Se comprobaron los tres modos de búsqueda, el enlace directo de la oferta, el importe y las tasas, el contador TikTok y la ausencia de desplazamiento horizontal. Las tarjetas del navegador usaron una respuesta de prueba.
 - El dominio público respondió 200 en salud, robots, sitemap, escapadas y Navidad. El sitemap enlazó siete archivos y la API pública devolvió cuatro ofertas de alojamiento. Estas consultas fueron de lectura.
 - El candidato está disponible en local en el puerto 4319. La previsualización no dispone de proveedor ni de correo externos. Queda pendiente recorrer hotel, vuelo, pago, confirmación, correo y cancelación con la clave sandbox de Nuitée y un buzón de pruebas. No se ha registrado una primera venta ni se ha publicado la campaña desde este trabajo.
+
+### Páginas prioritarias según Search Console
+
+Del 3 al 30 de noviembre, Google registró 19.279 impresiones y 4 clics. La primera iteración cubre Costa Adeje y Magaluf con todo incluido en inglés y Madrid–Ibiza y Madrid–Londres en español. Se eligieron cuatro páginas para probar las dos intenciones de búsqueda. Las impresiones indican visibilidad y los cuatro clics son insuficientes para atribuir preferencias o ventas.
+
+En la previsualización, abrir esas cuatro rutas y comprobar que el formulario aparece con destino y modalidad ya preparados. Con una clave sandbox, comprobar que el resultado de alojamiento respeta el régimen y que el calendario de vuelos corresponde a la ruta. Tras cualquier despliegue autorizado, comparar impresiones, clics, CTR y posición de cada URL en Search Console y contrastar el volumen global de inicios de reserva y ventas confirmadas.

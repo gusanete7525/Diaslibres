@@ -38,3 +38,5 @@ Cambiar utm_source a tiktok o facebook y utm_content a cada pieza. El informe pr
 Publicar de forma nativa y gratuita en las cuentas oficiales, respetando reglas de grupos y plataformas; no realizar spam. Priorizar una pieza reutilizable por día. Antes de publicar ofertas con precio, comprobar disponibilidad, fechas, ocupación, moneda, tasas y transporte, y enlazar a nueva cotización. No afirmar descuentos sin evidencia.
 
 Estado: campaña preparada, cuentas sociales y publicación no verificadas. No se ha publicado contenido ni contratado publicidad. Automatización posterior mediante interfaces oficiales y autorización de las cuentas; no almacenar tokens en el repositorio.
+
+Para las piezas de todo incluido y vuelos, usar las páginas directas de Costa Adeje, Magaluf, Madrid–Ibiza y Madrid–Londres cuando la versión esté publicada. Mantener el idioma de la publicación y de la página alineados. En las piezas de vuelos, enseñar el calendario de una ruta y usar tarifas únicamente tras comprobar el precio total.

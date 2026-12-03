@@ -316,6 +316,7 @@ export function cityPage(lang, city, filter, stats) {
   const ld = faqs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
   return {
     key: { type: 'city', city, filter },
+    focusedSearch: lang === 'en' && filter?.board === 'AI' && ['costa-adeje', 'magaluf'].includes(slug(name)),
     resultsLink: searchCopy && ({ en: 'See hotels and prices', es: 'Ver hoteles y precios', de: 'Hotels und Preise ansehen' })[lang],
     title: searchCopy ? `${searchCopy.title} | DíasLibres` : filter ? `${fTitle} · ${t('Precios y disponibilidad')} | DíasLibres` : t('Hoteles en {city} · Precios por día y disponibilidad | DíasLibres'),
     description: searchCopy?.description ?? (filter ? t('{title}: compara precios de cada noche, mira qué días están libres y reserva con pago seguro.', { title: fTitle }) : t('Hoteles en {city} con calendario de días libres y precio de cada noche. Compara, elige las fechas más baratas y reserva con pago seguro.')),
@@ -349,6 +350,7 @@ export function routePage(lang, o, d) {
   }
   return {
     key: { type: 'route', o, d },
+    focusedSearch: lang === 'es' && o.iata === 'MAD' && ['IBZ', 'LHR'].includes(d.iata),
     title: t('Vuelos baratos de {from} a {to} | DíasLibres'),
     description: t('Vuelos de {from} a {to}: precio de cada día de las próximas dos semanas, gráfica de precios y reserva con pago seguro.'),
     h1: t('Vuelos de {from} a {to}: el día más barato de un vistazo'),
@@ -563,17 +565,33 @@ export function renderPage(html, page, { site, verification, lang = 'es' } = {})
       .replace(/(<figure class="hero-visual">[\s\S]*?<\/figure>)([\s\S]*?)(<section id="escapeFeatured"[\s\S]*?<\/section>)/,
         (_, visual, between, escapes) => `<div class="home-first-look">${escapes}${visual}</div>${between}`);
   }
-  if (page.resultsLink) {
+  if (page.focusedSearch) {
+    const quickForm = page.view === 'flights' ? 'quickFlight' : 'quickHotel';
+    out = out
+      .replace('<body>', '<body class="focused-search">')
+      .replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p>`)
+      .replace('data-mode="escape" aria-selected="true"', 'data-mode="escape" aria-selected="false" hidden')
+      .replace(`data-mode="${page.view}" aria-selected="false"`, `data-mode="${page.view}" aria-selected="true"`)
+      .replace('id="escapeForm" class="escape-form"', 'id="escapeForm" class="escape-form" hidden')
+      .replace(`id="${quickForm}" class="escape-form quick-form" hidden`, `id="${quickForm}" class="escape-form quick-form"`);
+    if (page.filters?.board === 'AI') {
+      out = out.replace('<form id="quickHotel" class="escape-form quick-form">', '$&<p class="search-scope">All-inclusive rates</p>');
+    }
+  } else if (page.resultsLink) {
     out = out.replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p><a class="btn primary" href="#results">${esc(page.resultsLink)}</a>`);
   }
   // data-hub: página general; la web no lanza una búsqueda al abrirla y deja visibles sus enlaces.
   if (page.view) out = out.replace(/<body(?=[ >])/, `<body data-start-view="${esc(page.view)}"${page.hub ? ` data-hub="${esc(page.hub)}"` : ''}${page.filters ? ` data-start-filters="${esc(JSON.stringify(page.filters))}"` : ''}`);
-  if (page.destination) out = out.replace('<input name="destination" ', `<input name="destination" value="${esc(page.destination)}" `);
-  if (page.origin) out = out.replace('<input name="origin" ', `<input name="origin" value="${esc(page.origin)}" `);
+  for (const field of ['destination', 'origin']) {
+    if (page[field]) out = out.replaceAll(`<input name="${field}" `, () => `<input name="${field}" value="${esc(page[field])}" `);
+  }
   // Texto visible para buscadores (y para quien entra antes de que cargue la web);
   // la búsqueda lo sustituye en cuanto llegan los resultados.
   if (page.html) {
-    out = out.replace('<main id="results" class="results" aria-live="polite"></main>', `<main id="results" class="results" aria-live="polite"><section class="seo-intro">${page.html}</section></main>`);
+    const guide = `<section class="seo-intro">${page.html}</section>`;
+    out = page.focusedSearch
+      ? out.replace('<main id="results" class="results" aria-live="polite"></main>', () => `<main class="landing-results"><div id="results" class="results" aria-live="polite"></div>${guide}</main>`)
+      : out.replace('<main id="results" class="results" aria-live="polite"></main>', () => `<main id="results" class="results" aria-live="polite">${guide}</main>`);
   }
   return out;
 }

@@ -176,8 +176,14 @@ async function search() {
   metric('search');
   const token = ++searchToken;
   recordSearch();
-  if (state.view === 'flights') await configReady;
+  const allInclusiveLanding = state.view === 'hotels' && filters.board.value === 'AI' &&
+    document.body.classList.contains('focused-search');
+  if (state.view === 'flights' || allInclusiveLanding) await configReady;
   if (token !== searchToken) return;
+  if (allInclusiveLanding && state.config.sandbox == null) {
+    results.textContent = t('Los precios de escapadas no están disponibles ahora. Puedes explorar destinos con la búsqueda manual.');
+    return;
+  }
   if (state.view === 'trains') return searchTrains(token);
   if (state.view === 'flights' && state.config.liveFlights) return searchLiveFlights(token);
   results.classList.add('loading');
@@ -1358,6 +1364,9 @@ async function searchLiveFlights(token) {
     if (token !== searchToken) return;
     state.data = data;
     if (!filters.date.value && !data.needRoute) filters.date.value = data.date;
+    if (document.body.classList.contains('focused-search') && !data.needRoute) {
+      quickForms.flights.date.value = data.date;
+    }
     renderFlightResults(data, token);
   } catch (err) {
     if (token === searchToken) results.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
