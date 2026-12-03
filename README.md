@@ -116,3 +116,18 @@ El marcado `TouristTrip`/`Offer` describe únicamente tarjetas de producción ve
 Los perfiles de `src/markets.js` aportan inspiración según el idioma, sin inferir ubicación ni nacionalidad. Francés propone Colmar, Annecy y Nîmes, con vuelos desde París; español incluye Granada, Oaxaca y Cartagena, con vuelos desde Madrid al Caribe (Cancún, Punta Cana y La Habana) y a Ciudad de México, Bogotá, Lima y Buenos Aires. En español se muestran las siete rutas disponibles para que las opciones caribeñas y latinoamericanas no queden ocultas por un límite de tres tarjetas. También hay perfiles para inglés, alemán, italiano, portugués y neerlandés. El origen puede cambiarse en Buscar vuelos.
 
 `/api/escapes` y `/api/flights/deals` usan `X-Lang` y cachés independientes por idioma. Las tarjetas de alojamiento muestran descuentos solo si la cotización incluye una promoción verificada. Los vuelos son sugerencias independientes de solo ida para un adulto, a 14 días, con el precio más bajo de los resultados del proveedor por ruta; no forman un paquete con el hotel ni usan su presupuesto. Las tarifas se renuevan tras dos horas y se vacían si la actualización no obtiene resultados, para evitar mantener precios antiguos indefinidamente. Los enlaces conservan idioma, ruta y fecha, y abren una nueva consulta de disponibilidad.
+
+## Previsualización de la validación comercial
+
+En una copia limpia, ejecuta `npm ci`. En PowerShell inicia la demo local con:
+
+```powershell
+$env:DIASLIBRES_PREVIEW = '1'
+$env:DIASLIBRES_OSM = 'off'
+$env:PORT = '4319'
+npm start
+```
+
+Abre [la previsualización local](http://localhost:4319). Sin clave LiteAPI, las búsquedas manuales son de demostración y las escapadas cotizadas quedan vacías. Para probar con el proveedor, usa exclusivamente una clave `sand_…`, credenciales de correo de pruebas y una base de datos independiente. El modo de previsualización rechaza las claves LiteAPI de producción, añade `X-Robots-Tag: noindex, nofollow` y desactiva IndexNow.
+
+Los pasos de publicación y reversión están en [Primera venta](docs/PRIMERA-VENTA.md). La [campaña orgánica](docs/marketing-organico-diciembre-2026.md) contiene el calendario y las etiquetas para Instagram, Facebook y TikTok.

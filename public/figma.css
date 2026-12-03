@@ -69,7 +69,7 @@ h1,h2,h3,.logo { font-family:inherit; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 @media(max-width:1100px) { .topbar { gap:14px; }.hero { padding-left:32px; padding-right:32px; }.hero-intro { gap:28px; }.hero h1 { font-size:46px; }.travel-benefits { margin:0 -32px; gap:25px; }.hero-visual strong { font-size:17px; }.hero-visual>img { height:320px; }.travel-steps { gap:22px; }.travel-steps h2 { font-size:26px; } }
 @media(max-width:760px) {
- .topbar { min-height:70px; padding:18px 24px; gap:10px; flex-wrap:wrap; }.logo { font-size:23px; margin-right:auto; }.tabs { order:4; position:fixed; bottom:0; left:0; right:0; z-index:40; display:flex; background:var(--surface); padding:9px 12px calc(9px + env(safe-area-inset-bottom)); margin:0; gap:4px; border-top:1px solid var(--border); border-radius:0; width:100%; }.tabs button { flex:1; padding:6px 2px; font-size:12px; }.tabs svg { display:none; }body { padding-bottom:72px; }
+ .topbar { min-height:70px; padding:18px 24px; gap:10px; flex-wrap:wrap; }.logo { font-size:23px; margin-right:auto; }.tabs { order:4; position:fixed; bottom:0; left:0; right:0; z-index:40; display:flex; background:var(--surface); padding:9px 12px calc(9px + env(safe-area-inset-bottom)); margin:0; gap:4px; border-top:1px solid var(--border); border-radius:0; width:100%; }.tabs button { flex:1; min-height:44px; padding:6px 2px; font-size:12px; }.tabs svg { display:none; }body { padding-bottom:72px; }
  .theme-toggle { width:30px; height:30px; }.lang-menu summary { padding:0 7px; border:0; }.lang-menu summary svg { display:none; }
  .hero { padding:0 24px 24px; }.hero-intro { position:relative; display:flex; flex-direction:column; padding:24px 0; gap:0; }.hero-copy { display:contents; }.eyebrow { order:0; font-size:10px; margin-bottom:16px; }.hero h1 { order:1; font-size:38px; letter-spacing:-1px; margin-bottom:16px; }.hero .sub { order:2; font-size:15px; margin-bottom:16px; }.hero-visual { order:3; width:100%; margin-bottom:16px; border-radius:18px; }.hero-visual>img { height:174px; }.hero-visual figcaption { display:none; }.hero .ai-box { order:4; width:100%; padding:18px; gap:14px; }.ai-actions { flex-direction:column; align-items:stretch; }.ai-actions .ai-badge { font-size:12px; }.ai-actions .btn.primary { width:100%; }.ai-box input { font-size:13px; }.manual-links { order:5; margin-top:16px; font-size:14px; }.manual-links > span { display:none; }
  .travel-benefits { display:none; }.ideas-heading { margin:12px 0 16px; }.ideas-heading h2 { font-size:23px; }.ideas-heading p { display:none; }#examples { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }#examples .ex-card img { height:126px; }#examples .ex-card>span { padding:14px; }#examples .ex-card b { font-size:15px; }#examples .ex-card small { display:none; }.travel-steps { grid-template-columns:1fr; gap:18px; padding:28px 20px; margin-top:20px; background:#eaf3fe; border-radius:16px; }.travel-steps h2 { font-size:22px; }.travel-steps h3 { font-size:18px; margin:4px 0; }.travel-steps p { font-size:13px; }.travel-steps>div:not(:first-child) { display:none; }.footer { margin-bottom:0; }.hotel-panel { padding:20px; }.hotel-cal { padding:12px; }.cal-grid { gap:4px; }.day { min-height:44px; }
@@ -86,13 +86,30 @@ h1,h2,h3,.logo { font-family:inherit; }
 .escape-form { display:grid; grid-template-columns:2fr 1fr; gap:14px; padding:20px; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
 .escape-form label { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:14px; font-weight:600; }
 .escape-form input,.escape-form select { width:100%; box-sizing:border-box; min-height:46px; padding:10px; border:1px solid var(--border); border-radius:9px; color:var(--text); background:var(--surface); font:inherit; }
-.escape-form .escape-range,.escape-form .escape-scope,.escape-form > button { grid-column:1/-1; }
+.escape-form .escape-theme,.escape-form .escape-range,.escape-form .escape-scope,.escape-form > button { grid-column:1/-1; }
 .escape-range summary { cursor:pointer; color:var(--brand); font-size:14px; padding:8px 0; }
 .escape-range > div { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
 .escape-scope { margin:0; font-size:12px; line-height:1.5; color:var(--text-2); }
 .escape-ai { margin-top:16px; width:100%; box-sizing:border-box; }
 .escape-ai .ai-title { margin:0 0 8px; font-size:16px; font-weight:700; color:var(--text); }
 .escape-featured { padding-top:36px; scroll-margin-top:20px; }
+.seasonal-actions { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0; }
+.seasonal-actions a { text-decoration:none; }
+.home-promo-cards { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:10px; width:100%; margin:0 0 18px; order:2; }
+.home-promo-card { display:grid; grid-template-rows:clamp(58px,9vw,112px) 1fr; overflow:hidden; min-width:0; border-radius:12px; background:#123d53; color:#fff; text-decoration:none; }
+.home-promo-card img { width:100%; height:100%; object-fit:cover; display:block; }
+.home-promo-card span { display:flex; align-items:center; padding:8px 10px; font-size:clamp(12px,1.25vw,15px); line-height:1.2; font-weight:700; }
+.home-promo-card--black-friday { background:#16131b; }
+.home-promo-card--black-friday strong { display:grid; align-content:center; justify-items:center; padding:4px; background:#21152b; color:#ffe169; font-size:clamp(14px,3vw,36px); font-weight:900; line-height:.92; text-align:center; text-transform:uppercase; }
+.home-promo-card--black-friday span { color:#fff; }
+.home-promo-card:hover span { text-decoration:underline; }
+.home-promo-card:focus-visible { outline:3px solid var(--brand); outline-offset:3px; }
+[data-seasonal="navidad"] .hero-copy .eyebrow { color:var(--brand); }
+.ski-illustration { display:block; width:min(100%, 560px); height:auto; border-radius:16px; margin-block:16px; }
+.christmas-guide { scroll-margin-top:24px; margin-bottom:32px; }
+.christmas-guide > h2 { margin-top:28px; }
+.christmas-city p { line-height:1.4; }
+.christmas-city [data-city-prices]:not(:empty) { margin-top:12px; }
 .escape-featured h2 { font-size:28px; line-height:1.25; }
 .escape-featured > p { color:var(--text-2); line-height:1.5; }
 .escape-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
@@ -120,3 +137,181 @@ h1,h2,h3,.logo { font-family:inherit; }
 .quick-form .q-wide { grid-column:1/-1; }
 .escape-form[hidden] { display:none; }
 @media(max-width:700px) { .search-modes { display:grid; grid-template-columns:repeat(3,1fr); } .search-modes button { padding:6px 6px; font-size:12.5px; line-height:1.2; border-radius:12px; } }
+
+/* Home: date ranges and prices share the first view with the search. */
+.home-page .hero-intro { padding-block:clamp(20px,3vw,40px); }
+.home-page .hero .eyebrow { display:none; }
+.home-page .hero h1 { margin-bottom:10px; }
+.home-page .hero .sub { margin-bottom:14px; }
+.home-first-look { min-width:0; width:100%; }
+.home-first-look .escape-featured { padding:0; }
+.home-first-look .escape-featured h2 { margin:0 0 10px; font-size:clamp(19px,2vw,26px); }
+.home-first-look #escapeIntro, .home-first-look #escapeMarket { display:none; }
+.home-first-look #escapeStatus { font-size:13px; margin:0 0 10px; }
+.home-first-look .escape-list { grid-template-columns:minmax(0,1fr); gap:8px; }
+.home-first-look .escape-card { padding:12px; border-radius:12px; }
+.home-first-look .escape-card img { height:112px; margin-bottom:8px; }
+.home-first-look .escape-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 12px; }
+.home-first-look .escape-summary h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
+.home-first-look .escape-dates { grid-column:1; margin:0; font-size:14px; color:var(--text-2); }
+.home-first-look .escape-total { grid-column:2; grid-row:1 / span 2; margin:0; white-space:nowrap; font-size:clamp(19px,2.2vw,26px); }
+.home-first-look .escape-card-details { margin-top:5px; }
+.home-first-look .escape-card-details summary { min-height:24px; color:var(--text-2); font-size:13px; cursor:pointer; }
+.home-first-look .escape-card-details > p, .home-first-look .escape-card > p { margin:6px 0 0; font-size:14px; }
+.home-first-look .escape-card small { margin:3px 0; font-size:12px; }
+.home-first-look .escape-card a { margin-top:8px; }
+.home-first-look .hero-visual { margin-top:16px; }
+.home-first-look .hero-visual > img { height:150px; }
+.home-first-look .hero-visual figcaption, .home-page .travel-benefits { display:none; }
+.home-page .home-promo-card { grid-template-rows:clamp(42px,5vw,72px) 1fr; }
+.home-page .home-promo-cards { margin-bottom:12px; }
+@media(max-width:760px) {
+  .home-page .home-promo-cards { order:3; }
+  .home-page .quick-search { order:4; }
+  .home-page .escape-ai { order:5; width:100%; }
+  .home-page .manual-links { order:6; }
+  .home-first-look { order:7; margin-top:24px; }
+}
+
+/* Holiday accents keep the offer cards and search fields on solid surfaces. */
+:is(.christmas-theme, [data-seasonal="navidad"]) {
+  --christmas-green:#176447;
+  --christmas-red:#92263b;
+  --christmas-gold:#deb75e;
+  --christmas-warm:rgba(222,183,94,.16);
+  --christmas-cool:rgba(39,128,93,.10);
+  background-image:radial-gradient(ellipse at 80% 0, var(--christmas-warm), transparent 68%),
+    radial-gradient(ellipse at 0 0, var(--christmas-cool), transparent 65%);
+  background-size:100% 620px;
+  background-repeat:no-repeat;
+}
+:is(.christmas-theme, [data-seasonal="navidad"]) .topbar {
+  box-shadow:inset 0 -3px var(--christmas-green), inset 0 -5px var(--christmas-gold);
+}
+:is(.christmas-theme, [data-seasonal="navidad"]) .hero-intro { position:relative; }
+:is(.christmas-theme, [data-seasonal="navidad"]) .hero-intro::before {
+  content:"";
+  position:absolute;
+  inset:5px 0 auto;
+  height:10px;
+  pointer-events:none;
+  background:radial-gradient(circle at 8px 4px, var(--christmas-gold) 0 2px, transparent 3px) repeat-x 0 0 / 64px 10px,
+    radial-gradient(circle at 8px 6px, var(--christmas-red) 0 2px, transparent 3px) repeat-x 32px 0 / 64px 10px;
+}
+:is(.christmas-theme, [data-seasonal="navidad"]) .hero-visual {
+  border:1px solid var(--christmas-gold);
+}
+.christmas-theme .home-promo-card:first-child {
+  background:var(--christmas-red);
+  box-shadow:inset 0 -2px var(--christmas-gold);
+}
+.christmas-theme .home-promo-card:nth-child(2) { background:var(--christmas-green); }
+.christmas-theme .home-first-look .escape-card {
+  border-inline-start:3px solid var(--christmas-green);
+}
+[data-seasonal="navidad"] .christmas-guide > h2 {
+  border-inline-start:4px solid var(--christmas-gold);
+  padding-inline-start:12px;
+}
+[data-seasonal="navidad"] .christmas-city { border-block-start:3px solid var(--christmas-green); }
+
+/* Snow stays within the holiday images, above the promotional label. */
+:is(.christmas-theme, [data-seasonal="navidad"]) .hero-visual,
+.christmas-theme .home-promo-card { position:relative; }
+:is(.christmas-theme, [data-seasonal="navidad"]) .hero-visual::after,
+.christmas-theme .home-promo-card::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 16px 22px, #fff 0 2.4px, #142c3a70 3px, transparent 4.2px) 0 0 / 81px 81px,
+    radial-gradient(circle at 44px 36px, #fff 0 3.2px, #142c3a70 4px, transparent 5.2px) 0 0 / 137px 137px,
+    radial-gradient(circle at 25px 61px, #fff 0 1.6px, #142c3a70 2.3px, transparent 3.2px) 0 0 / 107px 107px;
+  opacity:.93;
+}
+.christmas-theme .home-promo-card::after {
+  bottom:auto;
+  height:clamp(42px,5vw,72px);
+}
+@media(prefers-reduced-motion:no-preference) {
+  :is(.christmas-theme, [data-seasonal="navidad"]) .hero-visual::after,
+  .christmas-theme .home-promo-card::after {
+    animation:holiday-snow 18s linear 1;
+  }
+}
+@keyframes holiday-snow {
+  from { background-position:0 -81px, 0 -137px, 0 -107px; }
+  to { background-position:0 0, 0 0, 0 0; }
+}
+
+/* A scalloped snowbank marks the edge of each poster image. */
+.christmas-theme .home-promo-card::before {
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset:calc(clamp(42px,5vw,72px) - 7px) 0 auto;
+  height:8px;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 8px 8px, #fff 0 7px, transparent 8px) repeat-x 0 0 / 23px 8px,
+    radial-gradient(ellipse at 10px 9px, #e4f4ff 0 7px, transparent 8px) repeat-x 7px 0 / 31px 8px;
+}
+.christmas-theme .home-promo-card--black-friday strong {
+  position:relative;
+  z-index:1;
+  background:transparent;
+}
+
+
+.booking-assurance {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  margin:12px 0;
+  color:var(--text-2);
+  font-size:.875rem;
+  line-height:1.55;
+}
+.booking-assurance span { flex-basis:100%; }
+.booking-assurance a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+/* Conversion pass: keep the primary search visible before inspiration on small screens. */
+.hero .quick-search { width:100%; min-width:0; }
+.hero .escape-form { gap:12px; }
+.hero .escape-form > .btn.primary { min-height:48px; font-size:16px; font-weight:700; }
+.hero .escape-form input:focus-visible,.hero .escape-form select:focus-visible,.hero button:focus-visible,.escape-card a:focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
+.escape-list { align-items:stretch; }
+.escape-card { display:flex; flex-direction:column; overflow-wrap:anywhere; }
+.escape-card a { margin-top:auto; align-self:stretch; text-align:center; min-height:44px; box-sizing:border-box; }
+.escape-card .escape-total { font-variant-numeric:tabular-nums; }
+@media(max-width:760px) {
+ .hero-intro > .quick-search,.hero-copy > .quick-search { order:3; }
+ .hero-visual { order:5; margin-top:20px; }
+ .hero .escape-ai { order:4; }
+ .hero .manual-links { order:6; }
+ .hero .escape-form input,.hero .escape-form select,.hero .ai-box input { font-size:16px; }
+ .hero .search-modes button { min-height:44px; }
+ .hero .escape-range summary { min-height:44px; display:flex; align-items:center; }
+ .hero .escape-form { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .hero .escape-range > div { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .escape-featured { padding-top:24px; }
+}
+@media(max-width:360px) {
+ .hero { padding-left:16px; padding-right:16px; }
+ .hero .escape-form { grid-template-columns:minmax(0,1fr); }
+ .hero .escape-range > div { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Search landings put the selected destination and rates ahead of inspiration. */
+.focused-search .hero-intro { display:block; max-width:860px; padding-block:clamp(20px,4vw,48px); }
+.focused-search .hero-copy { display:block; }
+.focused-search .hero h1 { font-size:clamp(30px,5vw,52px); }
+.focused-search .hero :is(.eyebrow,.hero-visual,.travel-benefits,.escape-ai,.manual-links,.escape-featured,.ideas-heading,#examples,.travel-steps,#forYou) { display:none; }
+.focused-search .search-modes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.focused-search .search-modes button[hidden] { display:none; }
+.focused-search .search-scope { grid-column:1/-1; margin:0; color:var(--text); font-weight:700; }
+.focused-search .quick-form > .escape-scope { margin:0; }
+.focused-search .landing-results > .seo-intro { padding:24px; }
+.focused-search[data-view=mine] .landing-results { display:none; }
+.focused-search #manualToggle { display:inline-flex; }
+.focused-search:not(.manual-open) #filters { display:none; }

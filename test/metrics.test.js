@@ -28,3 +28,39 @@ test('medición sin datos personales y estadísticas privadas para el administra
   assert.equal(JSON.stringify(report).includes('private@test.com'),false);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
+
+test('el informe contabiliza reservas pagadas por fecha de pago y separa cancelaciones', async () => {
+  const store = new BookingStore(null);
+  const adminEmail = process.env.ADMIN_EMAIL || 'contact@gusansoft.com';
+  const accounts = { enabled: true, userFromRequest: async () => ({ email: adminEmail }) };
+  const now = new Date().toISOString();
+  const old = new Date(Date.now() - 12 * 86400000).toISOString();
+  const real = { provider: 'liteapi', sandbox: false, providerBookingId: 'ref', status: 'confirmada', type: 'hotel', createdAt: old };
+  await store.add({ ...real, code: 'DL-A', paidAt: now });
+  await store.add({ ...real, code: 'DL-B', type: 'flight', status: 'cancelada', paidAt: now });
+  await store.add({ ...real, code: 'DL-C', sandbox: true, paidAt: now });
+  await store.add({ ...real, code: 'DL-D', paidAt: old });
+  await store.add({ ...real, code: 'DL-E', providerBookingId: null, paidAt: now });
+  await store.add({ ...real, code: 'DL-F' });
+  const server = createApp({ store, osm: null, live: null, accounts }).listen(0);
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    const event = await fetch(base + '/api/metrics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'organic_tiktok' }),
+    });
+    assert.equal(event.status, 204);
+    const weekly = await fetch(base + '/api/admin/metrics').then(response => response.json());
+    const monthly = await fetch(base + '/api/admin/metrics?days=30').then(response => response.json());
+    assert.equal(weekly.days, 7);
+    assert.deepEqual([weekly.paidBookings, weekly.paidHotels, weekly.paidFlights, weekly.cancelledPaidBookings], [2, 1, 1, 1]);
+    assert.equal(monthly.paidBookings, 3);
+    assert.ok(weekly.rows.some(row => row.event === 'organic_tiktok' && row.count === 1));
+    assert.equal((await fetch(base + '/api/admin/metrics?days=999')).status, 400);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

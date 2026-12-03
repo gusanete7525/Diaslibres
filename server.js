@@ -12,13 +12,14 @@ import { makeResolver } from './src/resolve.js';
 import { AIRPORTS } from './src/catalog.js';
 import { readFileSync } from 'node:fs';
 import { minify } from 'terser';
-import { renderPage, sitemap, sitemapIndex, cityFromSlug, routeFromSlug, filterFromSlug, cityPage, routePage, homePage, hubPage, HUBS, cityStats, cityKey, cityByName, cityByIata, placeName, cityName, CITIES } from './src/seo.js';
+import { renderPage, sitemap, sitemapIndex, cityFromSlug, routeFromSlug, filterFromSlug, cityPage, routePage, homePage, hubPage, seasonalPage, HUBS, cityStats, cityKey, cityByName, cityByIata, placeName, cityName, CITIES } from './src/seo.js';
+import { CHRISTMAS_CITIES, CHRISTMAS_TRIP, makeChristmasSearch } from './src/christmas-cities.js';
 import { LANGS, LANG_CODES, isLang, langOf, trText } from './src/i18n.js';
 import { createSuggester } from './src/suggest.js';
 import { OsmHotels } from './src/osm.js';
 import { Mailer } from './src/mail.js';
 import { Accounts, COOKIE, publicUser, mergeHistory } from './src/accounts.js';
-import { METRIC_EVENTS, metricsHtml } from './src/metrics.js';
+import { METRIC_EVENTS, METRIC_PERIODS, metricsHtml } from './src/metrics.js';
 import { recommend } from './src/recommend.js';
 import { railOption, railFrom, railBookUrl, DOOR_FLIGHT } from './src/rail.js';
 import { LiteApi, LiteApiError, PriceChangedError, PaymentPendingError, occupancy, FACILITIES, BOARDS, STAY_TYPES } from './src/liteapi.js';
@@ -52,6 +53,7 @@ export function createApp({
   live = process.env.LITEAPI_KEY?.trim() ? new LiteApi({ key: process.env.LITEAPI_KEY }) : null,
   // 'customer': paga el cliente con su tarjeta (pasarela de LiteAPI). 'account': se
   // carga a la cuenta de LiteAPI del titular de la clave.
+  preview = process.env.DIASLIBRES_PREVIEW === '1',
   livePayment = process.env.LITEAPI_PAYMENT === 'account' ? 'account' : 'customer',
   mailer = new Mailer(),
   accounts = new Accounts({ store, mailer }),
@@ -61,6 +63,7 @@ export function createApp({
   // Cada cuánto se revisan los pagos que se quedaron a medias (0 = nunca; las pruebas lo llaman a mano).
   reconcileEveryMs = 15 * 60 * 1000,
 } = {}) {
+  if (preview && live && !live.sandbox) throw new Error('La previsualización requiere una clave LiteAPI de sandbox.');
   // Los emails se envían en segundo plano: nunca retrasan ni deshacen una reserva.
   const notify = (fn, b) => { if (b && mailer?.[fn]) Promise.resolve().then(() => mailer[fn](b)).catch(() => {}); };
   const app = express();
@@ -70,6 +73,7 @@ export function createApp({
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+    if (preview) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
   });
   const aiLimit = rateLimit({ max: limits.aiSearch, windowMs: limits.windowMs, message: 'Has hecho muchas búsquedas seguidas. Prueba dentro de unos minutos.' });
@@ -143,6 +147,13 @@ export function createApp({
     const bookNote = live.sandbox ? 'Entorno de pruebas: la reserva es de prueba y no se cobra nada.'
       : livePayment === 'customer' ? 'Pago seguro con tarjeta. La reserva se confirma al completar el pago.' : null;
     liveHtml = indexHtml.replace(/(<span id="footerNote"[^>]*>)[^<]*(<\/span>)/, `$1${footer}$2`);
+    if (!live.sandbox && livePayment === 'customer') {
+      liveHtml = liveHtml.replace('<!--BOOKING_ASSURANCE-->', `<p class="booking-assurance">
+        <span data-i18n>Consulta el precio total y las condiciones antes de pagar.</span>
+        <a href="/legal.html#condiciones" data-i18n>Condiciones de reserva</a>
+        <a href="mailto:contact@gusansoft.com" data-i18n>Ayuda con tu reserva</a>
+      </p>`);
+    }
     if (bookNote) liveHtml = liveHtml.replace(/(<p id="bookNote" class="meta">)[^<]*(<\/p>)/, `$1${bookNote}$2`);
     return liveHtml;
   };
@@ -196,7 +207,7 @@ export function createApp({
   // Una vez al día como mucho (o si hay páginas nuevas), solo con dominio propio (SITE_URL).
   async function submitIndexNow(fetchImpl = globalThis.fetch) {
     const site = process.env.SITE_URL?.trim().replace(/\/$/, '');
-    if (!site) return { sent: 0 };
+    if (preview || !site) return { sent: 0 };
     await statsLoaded;
     const urls = LANG_CODES.flatMap((l) => [...sitemap(site, l, statsOf).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&')));
     const last = (await store.kvList?.('indexnow:last'))?.[0]?.[1];
@@ -242,6 +253,7 @@ export function createApp({
       sendPage(req, res, routePage(lang, route.o, route.d), lang);
     });
   }
+  for (const campaign of ['navidad', 'black-friday']) app.get('/' + campaign, (req, res) => sendPage(req, res, seasonalPage(campaign), 'es'));
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
   });
@@ -324,6 +336,12 @@ export function createApp({
   // Si paga el cliente, se puede reservar siempre. Si se carga a la cuenta del titular,
   // con la clave real solo con ALLOW_REAL_BOOKINGS=1 (si no, cualquiera reservaría a su costa).
   const liveFlights = !!live && process.env.LITEAPI_FLIGHTS !== 'off';
+  const christmasSearch = makeChristmasSearch(live, liveFlights);
+  app.get('/api/christmas-cities/:city', rateLimit({ max: 25, windowMs: 10 * 60 * 1000 }), async (req, res) => {
+    const city = CHRISTMAS_CITIES.find(city => city.slug === req.params.city);
+    if (!city || todayISO() >= CHRISTMAS_TRIP.checkIn) return res.sendStatus(404);
+    res.set('Cache-Control', 'no-store').json(await christmasSearch(city));
+  });
   const liveBookingEnabled = !!live && (livePayment === 'customer' || live.sandbox || process.env.ALLOW_REAL_BOOKINGS === '1');
   // Datos internos de la reserva que no salen al navegador.
   const publicBooking = (b) => {
@@ -432,7 +450,7 @@ export function createApp({
   // Solo la portada en español (visitantes de España y sin país), cada 30 min, para no gastar
   // LiteAPI de más (~1.700 cotizaciones al día). Lo demás se sirve al momento y se renueva al pedirlo,
   // como mucho una vez cada 30 min por búsqueda.
-  app.locals.warmEscapes = () => escapeSearch.warm([[{}, 'es', 'ES'], [{}, 'es', null]], { recent: false });
+  app.locals.warmEscapes = () => escapeSearch.warm([[{ featured: '1' }, 'es', 'ES'], [{ featured: '1' }, 'es', null]], { recent: false });
   const escapeLimit = rateLimit({ max: 20, windowMs: 10 * 60 * 1000 });
   app.get('/api/escapes', escapeLimit, async (req, res) => {
     try { escapePlan(req.query); }
@@ -564,8 +582,8 @@ export function createApp({
   // ---------- Ofertas: el vuelo más barato de rutas populares (se renuevan cada 2 h) ----------
   const DEALS_TTL = 2 * 60 * 60 * 1000;
   const dealsByLanguage = new Map();
-  function dealsFor(language, country = null) {
-    const market = promotionMarket(language, todayISO(), country);
+  function dealsFor(language, country = null, featured = false) {
+    const market = promotionMarket(language, todayISO(), country, featured);
     // One cache per market (language or visitor country) and day, since routes rotate daily.
     const key = market.id + ':' + market.day;
     if (!dealsByLanguage.has(key)) {
@@ -574,10 +592,10 @@ export function createApp({
     }
     return { market, deals: dealsByLanguage.get(key) };
   }
-  function refreshDeals(language = 'es', country = null) {
-    const { market, deals } = dealsFor(language, country);
+  function refreshDeals(language = 'es', country = null, featured = false) {
+    const { market, deals } = dealsFor(language, country, featured);
     if (!liveFlights || deals.running) return deals.running;
-    const date = addDays(todayISO(), 14);
+    const date = market.christmas?.flightDate ?? addDays(market.day, 14);
     const fresh = [];
     const place = code => ({ code, name: AIRPORTS[code] || DEAL_AIRPORTS[code] || code });
     deals.running = Promise.all(market.routes.map(async ([o, d]) => {
@@ -600,12 +618,13 @@ export function createApp({
     if (!liveFlights) return res.status(404).json({ error: 'Los vuelos reales no están activados.' });
     const lang = langOf(req);
     const country = countryOf(req);
-    const { deals } = dealsFor(lang, country);
-    if (Date.now() - deals.at > DEALS_TTL) refreshDeals(lang, country);
+    const featured = req.query.featured === '1';
+    const { market, deals } = dealsFor(lang, country, featured);
+    if (Date.now() - deals.at > DEALS_TTL) refreshDeals(lang, country, featured);
     const named = p => ({ ...p, name: placeName(p.code, lang, p.name) });
     // A previous day's price must not masquerade as a current offer during refresh.
     const visible = deals.date >= todayISO() ? deals.list : [];
-    res.set('Cache-Control', 'no-store').json({ date: deals.date, checkedAt: deals.at ? new Date(deals.at).toISOString() : null, sandbox: !!live.sandbox, market: marketInfo(lang, todayISO(), country), deals: [...visible].sort((a, b) => a.total - b.total).map(d => ({ ...d, origin: named(d.origin), destination: named(d.destination) })), pending: !!deals.running });
+    res.set('Cache-Control', 'no-store').json({ date: deals.date, checkedAt: deals.at ? new Date(deals.at).toISOString() : null, sandbox: !!live.sandbox, market: marketInfo(lang, market.day, country, featured), deals: [...visible].sort((a, b) => a.total - b.total).map(d => ({ ...d, origin: named(d.origin), destination: named(d.destination) })), pending: !!deals.running });
   });
 
   app.post('/api/flights/quote', async (req, res) => {
@@ -1071,18 +1090,32 @@ export function createApp({
     res.json({ user: user ? { ...publicUser(user), ...(isOwner(user) ? {admin:true} : {}) } : null });
   });
   const isOwner = user => user?.email?.toLowerCase() === (process.env.ADMIN_EMAIL || 'contact@gusansoft.com').trim().toLowerCase();
-  const metricReport = async () => {
-    const end = new Date().toISOString().slice(0,10), start = addDays(end,-6);
-    const rows = await store.listMetrics(start,end);
-    const confirmedBookings = (await store.all()).filter(b=>b.status === 'confirmada' && b.provider === 'liteapi' && !b.sandbox && String(b.createdAt || '').slice(0,10) >= start && String(b.createdAt || '').slice(0,10) <= end).length;
-    return {start,end,rows,confirmedBookings};
+  const metricReport = async (days) => {
+    const end = new Date().toISOString().slice(0, 10);
+    const start = addDays(end, 1 - days);
+    const [rows, bookings] = await Promise.all([store.listMetrics(start, end), store.all()]);
+    const inPeriod = date => typeof date === 'string' && date.slice(0, 10) >= start && date.slice(0, 10) <= end;
+    const realBookings = bookings.filter(b => b.provider === 'liteapi' && b.sandbox === false && b.providerBookingId);
+    const paidBookings = realBookings.filter(b =>
+      (b.status === 'confirmada' || b.status === 'cancelada') && inPeriod(b.paidAt)
+    );
+    return {
+      start, end, days, rows,
+      confirmedBookings: bookings.filter(b => b.status === 'confirmada' && b.provider === 'liteapi' && !b.sandbox && inPeriod(b.createdAt)).length,
+      paidBookings: paidBookings.length,
+      paidHotels: paidBookings.filter(b => b.type === 'hotel').length,
+      paidFlights: paidBookings.filter(b => b.type === 'flight').length,
+      cancelledPaidBookings: paidBookings.filter(b => b.status === 'cancelada').length,
+    };
   };
   for (const path of ['/api/admin/metrics','/estadisticas']) app.get(path, async (req,res) => {
     res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow');
     const user = await me(req);
     if (!user) return res.status(401).type('text').send('Entra con tu cuenta de administrador en DíasLibres.');
     if (!isOwner(user)) return res.sendStatus(403);
-    const data = await metricReport();
+    const days = req.query.days === undefined ? 7 : Number(req.query.days);
+    if (!METRIC_PERIODS.includes(days)) return res.status(400).send('Elige un periodo de 7, 30 o 90 días.');
+    const data = await metricReport(days);
     if (path.startsWith('/api/')) res.json(data); else res.type('html').send(metricsHtml(data));
   });
   app.delete('/api/me', async (req, res) => {
@@ -1217,7 +1250,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!process.env.ANTHROPIC_API_KEY) console.log('Sin ANTHROPIC_API_KEY: la búsqueda con IA usa el intérprete local.');
     if (process.env.LITEAPI_KEY?.trim()) console.log(`Hoteles con datos reales de LiteAPI${process.env.LITEAPI_KEY.trim().replace(/^["']/, '').startsWith('sand_') ? ' (entorno de pruebas)' : ''}.`);
     else console.log('Sin LITEAPI_KEY: hoteles con precios y disponibilidad simulados.');
-    app.locals.refreshDeals(); // las ofertas de vuelos ya preparadas para la primera visita
+    app.locals.refreshDeals('es', null, true); // ofertas preparadas para la primera visita
     // Datos de las ciudades para las páginas de buscadores: una ciudad cada 20 s, sin prisa.
     setInterval(() => app.locals.statsTick(), 20000).unref();
     // Escapadas de la portada calculadas por adelantado: el visitante no espera a LiteAPI.
