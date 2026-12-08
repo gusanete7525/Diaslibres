@@ -186,6 +186,36 @@ function filterParams() {
   return p;
 }
 
+function skeletonHotelCard() {
+  const days = '<span class="sk-box sk-day"></span>'.repeat(21);
+  return `<div class="skeleton-card" aria-hidden="true">
+    <div class="sk-box sk-photo"></div>
+    <div class="sk-col">
+      <div class="sk-line w-40"></div>
+      <div class="sk-line h-24 w-80"></div>
+      <div class="sk-line w-80"></div>
+      <div class="sk-line w-60"></div>
+      <div class="sk-line h-38 w-60"></div>
+    </div>
+    <div class="sk-cal">${days}</div>
+  </div>`;
+}
+
+function renderWaitingScreen(title, subtitle, steps, skeletons = 2) {
+  const list = steps.map((label, i) => `<li class="${i === 0 ? 'is-active' : ''}"><span class="step-dot" aria-hidden="true"></span><span>${esc(label)}</span></li>`).join('');
+  return `<section class="wait-screen" role="status" aria-live="polite">
+    <div class="wait-head">
+      <span class="wait-icon" aria-hidden="true"><span class="wait-spinner"></span></span>
+      <div class="wait-copy">
+        <h3>${esc(title)}</h3>
+        <p>${esc(subtitle)}</p>
+      </div>
+    </div>
+    <div class="wait-bar" aria-hidden="true"></div>
+    <ul class="wait-steps">${list}</ul>
+  </section>${skeletonHotelCard().repeat(skeletons)}`;
+}
+
 let searchToken = 0;
 async function search(how, hotel = null) {
   metric(how === 'auto' ? 'auto_search' : 'user_search');
@@ -196,9 +226,17 @@ async function search(how, hotel = null) {
   if (state.view === 'trains') return searchTrains(token);
   if (state.view === 'flights' && state.config.liveFlights) return searchLiveFlights(token);
   results.classList.add('loading');
-  if (state.view === 'hotels' && filters.destination.value.trim()) {
-    results.innerHTML = `<p class="count">${t('Buscando hoteles en {city}…', { city: esc(filters.destination.value.trim()) })}</p>`;
-  }
+  const cityTyped = filters.destination.value.trim();
+  const waitTitle = state.view === 'flights'
+    ? t('Buscando vuelos disponibles…')
+    : cityTyped
+      ? t('Buscando hoteles en {city}…', { city: cityTyped })
+      : t('Buscando alojamientos con días libres…');
+  results.innerHTML = renderWaitingScreen(
+    waitTitle,
+    t('Consultamos disponibilidad y precios reales en tiempo real. Solo tardará unos segundos.'),
+    [t('Localizando alojamientos'), t('Comprobando precios día a día'), t('Preparando calendario y gráficas')],
+  );
   try {
     const p = filterParams();
     if (hotel && state.view === 'hotels') p.set('hotel', hotel);
@@ -292,13 +330,25 @@ async function loadLivePrices(token, list = state.data.results) {
       refreshSummary(item);
       // Con fecha de entrada pedida, se marca la estancia en cuanto se sabe que está libre.
       const checkIn = filters.checkIn.value;
-      if (checkIn && !state.ui.get(id)?.start) state.ui.set(id, initialUi(item, state.data, checkIn));
+      if (checkIn && !state.ui.get(id)?.start) {
+        const prevOpen = state.ui.get(id)?.historyOpen ?? true;
+        const nextUi = initialUi(item, state.data, checkIn);
+        nextUi.historyOpen = prevOpen;
+        state.ui.set(id, nextUi);
+      }
       rerender(id);
     }
     updateHiddenNote();
     loaded += len;
     const note = $('#livePending');
-    if (note) note.textContent = loaded < days ? t('Cargando precios reales… {loaded}/{days} días', { loaded, days }) : '';
+    if (note) {
+      if (loaded < days) {
+        const pct = Math.min(100, Math.round((loaded / days) * 100));
+        note.innerHTML = `<div class="live-progress-row"><span class="wait-spinner" aria-hidden="true"></span><span>${esc(t('Cargando precios reales… {loaded}/{days} días', { loaded, days }))}</span></div><div class="live-progress-track"><div class="live-progress-fill" style="width:${pct}%"></div></div>`;
+      } else {
+        note.innerHTML = '';
+      }
+    }
   }
   // «Más baratos»: con todos los precios ya cargados se reordenan las tarjetas.
   if (token === searchToken && filters.sort.value === 'price' && state.view === 'hotels') {
@@ -306,7 +356,7 @@ async function loadLivePrices(token, list = state.data.results) {
     state.data.results.sort((a, b) => price(a) - price(b));
     renderResults();
     const note = $('#livePending');
-    if (note) note.textContent = '';
+    if (note) note.innerHTML = '';
   }
 }
 
@@ -387,7 +437,7 @@ function refreshSummary(item) {
 }
 
 function initialUi(item, data, checkIn) {
-  const ui = { month: 0, start: null, end: null, picking: 'start' };
+  const ui = { month: 0, start: null, end: null, picking: 'start', historyOpen: true };
   if (!checkIn) return ui;
   const i = diffDays(data.start, checkIn);
   if (i < 0 || i >= item.calendar.length) return ui;
@@ -458,6 +508,11 @@ async function aiSearchSubmit() {
   const btn = $('#aiForm button');
   btn.disabled = true;
   btn.textContent = t('Pensando…');
+  results.innerHTML = renderWaitingScreen(
+    t('Analizando tu viaje con IA…'),
+    query,
+    [t('Interpretando tu búsqueda'), t('Localizando destinos y fechas'), t('Comprobando precios reales')],
+  );
   try {
     const f = await api('/api/ai-search', { method: 'POST', body: JSON.stringify({ query, lang: LANG }) });
     filters.reset();
@@ -623,7 +678,7 @@ function renderResults() {
   const headingTitle = state.view === 'hotels'
     ? (filters.destination.value.trim() ? esc(t('Hoteles en {city}', { city: filters.destination.value.trim() })) : esc(t('Alojamientos con calendario de días libres')))
     : esc(t('Vuelos disponibles'));
-  results.innerHTML = `<div class="results-header"><div class="results-heading"><h2>${headingTitle}</h2><p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<p class="count" id="livePending">${t('Cargando precios reales…')}</p><p class="count" id="hiddenNote" hidden></p>` : ''}</div>${sortChips}</div>${warnings}`;
+  results.innerHTML = `<div class="results-header"><div class="results-heading"><h2>${headingTitle}</h2><p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<div class="live-progress" id="livePending"><div class="live-progress-row"><span class="wait-spinner" aria-hidden="true"></span><span>${esc(t('Cargando precios reales…'))}</span></div><div class="live-progress-track"><div class="live-progress-fill" style="width:12%"></div></div></div><p class="count" id="hiddenNote" hidden></p>` : ''}</div>${sortChips}</div>${warnings}`;
   results.querySelectorAll('.sort-chip').forEach((chip) => chip.addEventListener('click', () => {
     filters.sort.value = chip.dataset.sort;
     search();
@@ -808,7 +863,7 @@ function renderHotelCard(el, item, ui) {
         <div class="hotel-cta-col">
           <button class="btn primary book-btn" data-act="book" ${picked || best ? '' : 'disabled'}>${picked ? t('Reservar por {price} →', { price: eur(pickedTotal) }) : best ? t('Reservar por {price} →', { price: eur(best.total) }) : t('Reservar')}</button>
           <div class="hotel-links">
-            <button type="button" class="text-action" data-act="history" aria-expanded="${!!ui.historyOpen}">${t('Ver evolución de precios')}</button>
+            <button type="button" class="text-action" data-act="history" aria-expanded="${!!ui.historyOpen}">${ui.historyOpen ? t('Ocultar gráfica') : t('Ver evolución de precios')}</button>
             ${live ? `<button type="button" class="text-action" data-act="info">${t('Ver detalles del hotel')}</button>` : ''}
           </div>
         </div>
@@ -897,26 +952,52 @@ function renderChart(item, ui, isFlight, title) {
   const cal = item.calendar;
   const n = cal.length;
   const prices = cal.filter((d) => d.price != null).map((d) => d.price);
-  const max = prices.length ? Math.ceil(Math.max(...prices) / 20) * 20 : 100;
+  const pending = cal.some((d) => d.pending);
+  if (!prices.length) {
+    return `<div class="chart-wrap">
+      <div class="chart-title"><span><strong>${title || (isFlight ? t('Precio por billete') : t('Evolución de precios'))}</strong> · ${t('{n} días', { n })}</span></div>
+      ${pending
+        ? `<div class="chart-loading"><span class="wait-spinner" aria-hidden="true"></span><span>${t('Cargando precios diarios para dibujar la gráfica…')}</span></div>`
+        : `<p class="chart-empty">${t('Sin tarifas disponibles en estos días.')}</p>`}
+    </div>`;
+  }
+  const max = Math.ceil(Math.max(...prices) / 20) * 20;
   const W = n * 10, H = 100, gap = 2;
-  const free = cal.filter((d) => d.available);
+  const free = cal.filter((d) => d.available && d.price != null);
   const cheap = free.length ? free.reduce((a, b) => (b.price < a.price ? b : a)) : null;
   const inSel = (iso) => ui.start && (isFlight ? iso === ui.start : ui.end ? iso >= ui.start && iso < ui.end : iso === ui.start);
   const hasSel = !!ui.start;
   let bars = '';
+  const points = [];
+  let dots = '';
   cal.forEach((d, i) => {
-    if (d.price == null) return; // aún sin precio, o completo sin tarifa
-    const h = Math.max(2, (d.price / max) * H);
+    if (d.price == null) return;
+    const h = Math.max(4, (d.price / max) * H);
+    const cx = i * 10 + 5;
+    const cy = H - h;
     const cls = ['bar'];
     if (!d.available) cls.push('full');
+    else if (cheap && d.price === cheap.price) cls.push('cheap-bar');
     if (hasSel && !inSel(d.date)) cls.push('dim');
-    // Barras con extremo superior redondeado (4px) y anclado a la base.
-    bars += `<rect class="${cls.join(' ')}" x="${i * 10 + gap / 2}" y="${H - h}" width="${10 - gap}" height="${h}" rx="1.5" data-i="${i}"/>`;
+    bars += `<rect class="${cls.join(' ')}" x="${i * 10 + gap / 2}" y="${cy}" width="${10 - gap}" height="${h}" rx="1.5" data-i="${i}"/>`;
+    if (d.available) {
+      points.push(`${cx},${cy}`);
+      const isCheap = cheap && d.date === cheap.date;
+      dots += `<circle class="trend-dot${isCheap ? ' trend-dot--cheap' : ''}" cx="${cx}" cy="${cy}" r="${isCheap ? 3.2 : 1.8}"/>`;
+    }
   });
+  let trend = '';
+  if (points.length >= 2) {
+    const firstX = points[0].split(',')[0];
+    const lastX = points[points.length - 1].split(',')[0];
+    trend = `<polygon class="trend-area" points="${points.join(' ')} ${lastX},${H} ${firstX},${H}"/><polyline class="trend-line" points="${points.join(' ')}"/>${dots}`;
+  } else if (points.length === 1) {
+    trend = dots;
+  }
   const grid = [0.5, 1].map((f) => `<line class="grid" x1="0" x2="${W}" y1="${H - f * H}" y2="${H - f * H}"/>`).join('');
   const ci = cheap ? cal.indexOf(cheap) : -1;
   const cheapLabel = cheap
-    ? `<span class="cheap-label" style="left:${((ci + 0.5) / n) * 100}%;top:${100 - (cheap.price / max) * 100}%">▼ ${eur(cheap.price)}</span>`
+    ? `<span class="cheap-label" style="left:${Math.min(92, Math.max(8, ((ci + 0.5) / n) * 100))}%;top:${Math.max(12, 100 - (cheap.price / max) * 100)}%">▼ ${eur(cheap.price)}</span>`
     : '';
   const peak = free.length ? Math.max(...free.map((d) => d.price)) : null;
   const avg = free.length ? Math.round(free.reduce((a, d) => a + d.price, 0) / free.length) : null;
@@ -929,13 +1010,13 @@ function renderChart(item, ui, isFlight, title) {
   return `<div class="chart-wrap">
     ${kpis}
     <div class="chart-title">
-      <span><strong>${title || (isFlight ? t('Precio por billete') : t('Precio por noche'))}</strong> · ${t('{n} días', { n })}</span>
-      <span class="legend"><span><i style="background:var(--series-1)"></i>${t('Libre')}</span><span><i style="background:var(--muted-bar)"></i>${t('Completo')}</span></span>
+      <span><strong>${title || (isFlight ? t('Precio por billete') : t('Evolución de precios'))}</strong> · ${t('{n} días', { n })}${pending ? ` · ${t('actualizando…')}` : ''}</span>
+      <span class="legend"><span><i style="background:var(--primary)"></i>${t('Libre')}</span><span><i style="background:var(--available)"></i>${t('Más barato')}</span></span>
     </div>
     <div class="chart">
-      <div class="yaxis"><span>${max} €</span><span>${max / 2} €</span><span></span></div>
+      <div class="yaxis"><span>${max} €</span><span>${Math.round(max / 2)} €</span><span>0 €</span></div>
       <div class="plot">
-        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${cheap ? t('Gráfica de precios diarios. Mínimo {price} el {date}.', { price: eur(cheap.price), date: fmtShort.format(toDate(cheap.date)) }) : t('Gráfica de precios diarios. Sin días libres.')}">${grid}${bars}</svg>
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${cheap ? t('Gráfica de precios diarios. Mínimo {price} el {date}.', { price: eur(cheap.price), date: fmtShort.format(toDate(cheap.date)) }) : t('Gráfica de precios diarios. Sin días libres.')}">${grid}${bars}${trend}</svg>
         ${cheapLabel}
       </div>
       <div class="xaxis"><span>${fmtShort.format(toDate(cal[0].date))}</span><span>${fmtShort.format(toDate(cal[Math.floor(n / 2)].date))}</span><span>${fmtShort.format(toDate(cal[n - 1].date))}</span></div>
@@ -1066,7 +1147,9 @@ function roomHtml(r) {
 async function openHotel(item) {
   const dlg = $('#hotelDialog');
   const body = $('#hotelBody');
-  body.innerHTML = `<h2>${esc(item.name)}</h2><p class="meta">${t('Cargando…')}</p>`;
+  const ui = state.ui.get(item.id) || { month: 0 };
+  body.innerHTML = `<h2>${esc(item.name)}</h2><div class="chart-loading"><span class="wait-spinner" aria-hidden="true"></span><span>${t('Cargando detalles del alojamiento…')}</span></div>${item.calendar?.length ? renderChart(item, ui, false, t('Evolución de precios')) : ''}`;
+  if ($('.plot', body)) bindChart(body, item, false, () => {});
   $('#hotelDates').onclick = () => {
     dlg.close();
     document.getElementById('card-' + item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1078,12 +1161,24 @@ async function openHotel(item) {
     body.innerHTML = `<h2>${esc(d.name)}</h2>
       <p class="meta">${STAY_LABEL[item.stay] ? esc(t(STAY_LABEL[item.stay])) + ' · ' : ''}${item.stars ? '★'.repeat(item.stars) + ' · ' : ''}${mapLink({ ...item, ...(d.location || {}) }, d.address || item.address || item.city)}${item.rating ? ` · ${ratingText(item.rating)}` : ''}</p>
       ${gallery(d.photos)}
+      ${item.calendar?.length ? renderChart(item, state.ui.get(item.id) || ui, false, t('Evolución de precios')) : ''}
       ${times ? `<p class="meta">🕑 ${esc(times)}</p>` : ''}
       ${paragraphs(d.description)}
       ${d.facilities?.length ? `<h3>${t('Servicios')}</h3>${chips(d.facilities)}` : ''}
       ${d.rooms?.length ? `<h3>${t('Habitaciones')}</h3>${d.rooms.map((r) => `<div class="room-card">${roomHtml(r)}</div>`).join('')}` : ''}
       ${d.important ? `<details><summary>${t('Información importante')}</summary>${paragraphs(d.important)}</details>` : ''}
       <p><a href="${esc(mapsUrl({ ...item, ...(d.location || {}) }, d.address || item.address))}" target="_blank" rel="noopener">📍 ${t('Ver en Google Maps')}</a></p>`;
+    if ($('.plot', body)) {
+      bindChart(body, item, false, (day) => {
+        const cur = state.ui.get(item.id);
+        if (cur) {
+          cur.month = monthIndex(state.data.start, day.date);
+          pickDay(item, cur, day.date, false);
+        }
+        dlg.close();
+        document.getElementById('card-' + item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   } catch (e) {
     body.innerHTML = `<h2>${esc(item.name)}</h2><p class="error">${esc(e.message)}</p>`;
   }
@@ -1421,7 +1516,14 @@ async function searchLiveFlights(token) {
   results.classList.add('loading');
   const origin = filters.origin.value.trim();
   const destination = filters.destination.value.trim();
-  if (origin && destination) results.innerHTML = `<p class="count">${t('Buscando vuelos de {from} a {to}…', { from: esc(origin), to: esc(destination) })}</p>`;
+  if (origin && destination) {
+    results.innerHTML = renderWaitingScreen(
+      t('Buscando vuelos de {from} a {to}…', { from: origin, to: destination }),
+      t('Comprobando tarifas reales de aerolíneas y fechas más económicas.'),
+      [t('Consultando aerolíneas'), t('Comparando tarifas y escalas'), t('Preparando calendario de vuelos')],
+      1,
+    );
+  }
   try {
     const p = new URLSearchParams({ origin, destination, adults: filters.passengers.value });
     for (const k of ['date', 'returnDate', 'maxPrice', 'stops']) if (filters[k].value) p.set(k, filters[k].value);
@@ -1523,7 +1625,12 @@ async function searchTrains(token) {
     return;
   }
   results.classList.add('loading');
-  results.innerHTML = `<p class="count">${destination ? t('Buscando trenes de {from} a {to}…', { from: esc(origin), to: esc(destination) }) : t('Buscando trenes desde {city}…', { city: esc(origin) })}</p>`;
+  results.innerHTML = renderWaitingScreen(
+    destination ? t('Buscando trenes de {from} a {to}…', { from: origin, to: destination }) : t('Buscando trenes desde {city}…', { city: origin }),
+    t('Comparamos duración puerta a puerta entre tren y avión.'),
+    [t('Consultando rutas ferroviarias'), t('Calculando tiempos puerta a puerta'), t('Comparando con vuelos')],
+    1,
+  );
   try {
     const p = new URLSearchParams({ origin, destination, adults: filters.passengers.value });
     if (filters.date.value) p.set('date', filters.date.value);
@@ -1731,7 +1838,12 @@ async function loadFlightDays(token) {
 
 // Ofertas: el vuelo más barato de rutas populares, al abrir «Vuelos» sin ruta.
 async function loadDeals(token) {
-  results.innerHTML = `<p class="count">${t('Buscando las ofertas de vuelos más baratas…')}</p>`;
+  results.innerHTML = renderWaitingScreen(
+    t('Buscando las ofertas de vuelos más baratas…'),
+    t('Comprobando tarifas reales de aerolíneas y fechas más económicas.'),
+    [t('Consultando aerolíneas'), t('Comparando tarifas y escalas'), t('Preparando calendario de vuelos')],
+    1,
+  );
   for (let tries = 0; tries < 40; tries++) {
     let d;
     try {

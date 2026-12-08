@@ -40,7 +40,16 @@ async function discover(scroll = false) {
   const button = form.querySelector('button[type="submit"]');
   // Background inspiration must leave the main search available.
   button.disabled = scroll;
-  list.replaceChildren();
+  list.innerHTML = `<div class="wait-screen wait-screen--compact" role="status" aria-live="polite">
+    <div class="wait-head">
+      <span class="wait-icon" aria-hidden="true"><span class="wait-spinner"></span></span>
+      <div class="wait-copy">
+        <h3>${t('Comprobando precios de alojamiento…')}</h3>
+        <p>${t('Comparando destinos y fechas reales para encontrar tus mejores días libres.')}</p>
+      </div>
+    </div>
+    <div class="wait-bar" aria-hidden="true"></div>
+  </div>` + `<div class="skeleton-escape" aria-hidden="true"><div class="sk-box sk-photo"></div><div class="sk-line h-24 w-60"></div><div class="sk-line w-80"></div><div class="sk-line h-38 w-40"></div></div>`.repeat(3);
   document.getElementById('escapeSchema')?.remove();
   status.textContent = t('Comprobando precios de alojamiento…');
   const heading = document.getElementById('escapeHeading');
@@ -81,9 +90,11 @@ async function discover(scroll = false) {
       document.getElementById('escapeMarket').textContent = t('Ideas de alojamiento en {countries} según el idioma seleccionado.', { countries });
     }
     if (data.unavailable) {
+      list.replaceChildren();
       status.textContent = t('Los precios de escapadas no están disponibles ahora. Puedes explorar destinos con la búsqueda manual.');
       return;
     }
+    list.replaceChildren();
     status.textContent = data.results.length
       ? t('Muestra de {cities} destinos y {dates} fechas de llegada. Total de alojamiento para 2 adultos; transporte no incluido.', { cities: data.citiesChecked, dates: data.datesChecked })
       : t('No hemos encontrado opciones verificadas en esta muestra. Amplía el presupuesto o cambia las fechas.');
@@ -149,7 +160,10 @@ async function discover(scroll = false) {
       document.head.append(script);
     }
   } catch (err) {
-    if (id === requestId) status.textContent = err.name === 'TimeoutError' ? t('La consulta está tardando. Vuelve a intentarlo.') : err.message;
+    if (id === requestId) {
+      list.replaceChildren();
+      status.textContent = err.name === 'TimeoutError' ? t('La consulta está tardando. Vuelve a intentarlo.') : err.message;
+    }
   } finally { if (id === requestId) button.disabled = false; }
 }
 form.addEventListener('submit', e => { e.preventDefault(); if (form.reportValidity()) discover(true); });
