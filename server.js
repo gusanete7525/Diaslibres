@@ -261,7 +261,8 @@ export function createApp({
       sendPage(req, res, routePage(lang, route.o, route.d), lang);
     });
   }
-  for (const campaign of ['navidad', 'black-friday']) app.get('/' + campaign, (req, res) => sendPage(req, res, seasonalPage(campaign), 'es'));
+  app.get('/navidad', (req, res) => sendPage(req, res, seasonalPage('navidad'), 'es'));
+  app.get('/black-friday', (req, res) => res.status(410).type('text').send('La promoción ha terminado.'));
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
   });
@@ -392,6 +393,7 @@ export function createApp({
     try {
       let hotels = mixed ? await mixedHotels(q.lang) : await live.hotels(city, { lang: q.lang });
       if (mixed && !hotels.length) hotels = await live.hotels(city, { lang: q.lang });
+      if (typeof q.hotel === 'string' && /^lite-[a-z0-9]+$/i.test(q.hotel)) hotels = hotels.filter((hotel) => hotel.id === q.hotel);
       // Filtros: estrellas, puntuación y servicios (todos los marcados).
       const fac = list(q.fac).filter((k) => k in FACILITIES);
       if (q.minStars) hotels = hotels.filter((h) => (h.stars || 0) >= Number(q.minStars));
@@ -468,6 +470,7 @@ export function createApp({
   app.locals.warmEscapes = () => escapeSearch.warm([[{ featured: '1' }, 'es', 'ES'], [{ featured: '1' }, 'es', null]], { recent: false });
   const escapeLimit = rateLimit({ max: 20, windowMs: 10 * 60 * 1000 });
   app.get('/api/escapes', escapeLimit, async (req, res) => {
+    if (req.query.theme === 'black-friday') return res.status(410).json({ error: 'La promoción ha terminado.' });
     try { escapePlan(req.query); }
     catch (err) { return res.status(400).json({ error: err.message }); }
     try {

@@ -145,6 +145,8 @@ function setView(view) {
   $('#mine').hidden = view !== 'mine';
   $('#searchSection').hidden = view === 'mine';
   results.hidden = view === 'mine';
+  const disc = $('#discoverySections');
+  if (disc) disc.hidden = view === 'mine';
   // Hoteles: destino libre (cualquier ciudad). Vuelos: solo aeropuertos con rutas.
   filters.destination.dataset.kind = view === 'flights' ? 'airport' : 'city';
   filters.origin.dataset.kind = view === 'trains' ? 'city' : 'airport';
@@ -185,7 +187,7 @@ function filterParams() {
 }
 
 let searchToken = 0;
-async function search(how) {
+async function search(how, hotel = null) {
   metric(how === 'auto' ? 'auto_search' : 'user_search');
   const token = ++searchToken;
   recordSearch();
@@ -199,6 +201,7 @@ async function search(how) {
   }
   try {
     const p = filterParams();
+    if (hotel && state.view === 'hotels') p.set('hotel', hotel);
     const data = await api(`/api/${state.view === 'flights' ? 'flights' : 'hotels'}?${p}`);
     if (token !== searchToken) return;
     // El servidor ya da vuelos reales aunque no se pudiera leer /api/config: se repite con su buscador.
@@ -515,8 +518,9 @@ $('#examples').addEventListener('click', (e) => {
   const card = e.target.closest('button');
   if (!card) return;
   // Las tarjetas con título y subtítulo llevan en data-q la búsqueda que lanzan.
+  setSearchMode('ai');
   $('#aiQuery').value = card.dataset.q ? t(card.dataset.q) : card.textContent.trim();
-  aiSearchSubmit();
+  aiSearchSubmit().then(() => results.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 });
 
 // En el móvil la búsqueda manual va plegada tras un botón; la IA queda a la vista.
@@ -526,14 +530,13 @@ function setManual(open) {
   $('#manualToggle span').textContent = open ? t('Ocultar búsqueda manual') : t('Búsqueda manual');
 }
 $('#manualToggle').addEventListener('click', () => setManual(!document.body.classList.contains('manual-open')));
-// Buscador clásico arriba del todo: «Por días libres» (escapadas), «Hotel con fechas» y
-// «Vuelo con fechas». Los dos últimos rellenan los filtros de siempre y lanzan la misma búsqueda.
-const quickForms = { escape: $('#escapeForm'), hotels: $('#quickHotel'), flights: $('#quickFlight') };
+// Buscador unificado arriba del todo: «Hotel con fechas», «Por días libres», «Vuelo con fechas» y «Describe tu viaje» (IA).
+const quickForms = { escape: $('#escapeForm'), hotels: $('#quickHotel'), flights: $('#quickFlight'), ai: $('#aiForm') };
 function setSearchMode(mode, focus = false) {
   if (!quickForms[mode]) return;
   document.querySelectorAll('.search-modes [data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
   for (const [m, form] of Object.entries(quickForms)) form.hidden = m !== mode;
-  if (mode !== 'escape') setView(mode);
+  if (mode === 'hotels' || mode === 'flights') setView(mode);
   if (focus) $('input', quickForms[mode])?.focus({ preventScroll: true });
 }
 document.querySelectorAll('.search-modes [data-mode]').forEach((b) => b.addEventListener('click', () => setSearchMode(b.dataset.mode, true)));
@@ -609,7 +612,22 @@ function renderResults() {
   const boardNote = state.data.boardName ? ' · ' + t('precios con {board}', { board: lower(t(state.data.boardName)) }) : '';
   const city = live && !filters.destination.value.trim() ? `<p class="count">${live.mixed ? t('Ideas de hoteles en varias ciudades. Escribe una ciudad para ver todos sus hoteles.') : t('Mostrando {city}. Escribe otra ciudad para ver sus hoteles.', { city: esc(live.city) })}</p>` : '';
   const total = state.data.total > list.length ? t('{shown} de {total}', { shown: `<span id="shownCount">${list.length}</span>`, total: state.data.total.toLocaleString(LOCALE) }) : list.length;
-  results.innerHTML = `<p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<p class="count" id="livePending">${t('Cargando precios reales…')}</p><p class="count" id="hiddenNote" hidden></p>` : ''}${warnings}`;
+  const sortChips = state.view === 'hotels'
+    ? `<div class="sort-chips" role="group" aria-label="${esc(t('Ordenar'))}">${[
+        ['rating', t('Mejor puntuación')],
+        ['price', t('Más baratos')],
+        ['stars', t('Más estrellas')],
+        ['reviews', t('Más opiniones')],
+      ].map(([val, label]) => `<button type="button" class="sort-chip" data-sort="${val}" aria-pressed="${filters.sort.value === val}">${esc(label)}</button>`).join('')}</div>`
+    : '';
+  const headingTitle = state.view === 'hotels'
+    ? (filters.destination.value.trim() ? esc(t('Hoteles en {city}', { city: filters.destination.value.trim() })) : esc(t('Alojamientos con calendario de días libres')))
+    : esc(t('Vuelos disponibles'));
+  results.innerHTML = `<div class="results-header"><div class="results-heading"><h2>${headingTitle}</h2><p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<p class="count" id="livePending">${t('Cargando precios reales…')}</p><p class="count" id="hiddenNote" hidden></p>` : ''}</div>${sortChips}</div>${warnings}`;
+  results.querySelectorAll('.sort-chip').forEach((chip) => chip.addEventListener('click', () => {
+    filters.sort.value = chip.dataset.sort;
+    search();
+  }));
   setFooter(!!live);
   for (const item of list) results.append(renderCard(item));
   if (state.data.hasMore) results.append(moreHotelsButton());
@@ -739,8 +757,7 @@ function goodPrice(item) {
   return list.filter((h) => score(h) < mine).length < 3;
 }
 
-// Ficha de hotel: foto grande, datos y cifras en el centro, calendario y «Mejor opción» a la derecha;
-// la gráfica de precios queda plegada en «Ver evolución de precios».
+// Ficha de hotel rediseñada (Stitch 3 columnas: foto + badges | datos + precio + CTA | calendario interactivo).
 function renderHotelCard(el, item, ui) {
   const s = item.summary;
   const live = item.origin === 'liteapi';
@@ -750,52 +767,59 @@ function renderHotelCard(el, item, ui) {
   const bestNight = best ? Math.round(best.total / nights) : null;
   const ratio = bestNight && s.avgPrice ? bestNight / s.avgPrice : 1;
   const insight = ratio <= 0.75 ? t('Precio muy por debajo de la media') : ratio <= 0.85 ? t('Precio por debajo de la media') : '';
-  // Etiqueta solo cuando hay una diferencia importante:
-  // 🔥 ver goodPrice() (solo los 3 más destacados de la búsqueda, para que la etiqueta signifique algo);
-  // 💰 elegir bien los días ahorra mucho: la mejor estancia sale un 30 % por debajo de su precio medio por noche.
   const badge = goodPrice(item) ? `🔥 ${t('Buen precio')}`
     : bestNight && s.avgPrice && bestNight <= s.avgPrice * 0.7 ? `💰 ${t('Entre los días más baratos')}` : '';
   const picked = canBook(ui, false);
+  const pickedNights = picked ? diffDays(ui.start, ui.end) : null;
   const pickedTotal = picked ? stayDays(item, ui).reduce((a, d) => a + d.price, 0) : null;
+  const displayNight = picked && pickedNights ? Math.round(pickedTotal / pickedNights) : s.minPrice;
   const photo = item.photo
     ? `<img class="hotel-photo" src="${esc(item.photo)}" alt="${esc(item.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;hotel-photo empty&quot;>🏨</div>'">`
     : `<div class="hotel-photo empty">${item.image || '🏨'}</div>`;
   const facilities = (item.facilities || []).map((k) => facilityInfo()[k]).filter(Boolean);
+  const stayLabel = STAY_LABEL[item.stay] ? t(STAY_LABEL[item.stay]) : '';
+  const ratingBadge = item.rating
+    ? `<span class="media-rating"><span class="star-ico" aria-hidden="true">★</span>${ratingText(item.rating)}${item.reviewCount ? ` · ${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })}` : ''}</span>`
+    : '';
   el.innerHTML = `
-    <div class="hotel-media">${live ? `<button type="button" class="open-hotel" data-act="info" aria-label="${esc(t('Ver fotos y detalles'))}">${photo}</button>` : photo}${badge ? `<span class="deal-badge">${badge}</span>` : ''}</div>
+    <div class="hotel-media">
+      ${live ? `<button type="button" class="open-hotel" data-act="info" aria-label="${esc(t('Ver fotos y detalles'))}">${photo}</button>` : photo}
+      <span class="media-pill">${s.freeDays}/${item.calendar.length} ${t('días libres')}</span>
+      ${badge ? `<span class="deal-badge">${badge}</span>` : ''}
+      ${ratingBadge}
+    </div>
     <div class="hotel-info">
-      <h3>${live ? `<button type="button" class="link-title" data-act="info">${esc(item.name)}</button>` : esc(item.name)}${item.stars ? ` <span class="stars" aria-label="${t('{n} estrellas', { n: item.stars })}">${'★'.repeat(item.stars)}</span>` : ''}</h3>
-      <div class="meta">${STAY_LABEL[item.stay] ? `<span class="stay-type">${t(STAY_LABEL[item.stay])}</span> · ` : ''}${item.rating ? `<span class="rating">${ratingText(item.rating)}</span>${item.reviewCount ? ` ${tn(item.reviewCount, '{n} opinión', '{n} opiniones', { n: item.reviewCount.toLocaleString(LOCALE) })}` : ''}` : `${esc(item.city)}, ${esc(item.country)}`}</div>
-      <div class="meta">📍 ${item.address ? mapLink(item, item.address) : `${esc(item.city)}, ${esc(item.country)}`}${item.website ? ` · <a href="${esc(item.website)}" target="_blank" rel="noopener noreferrer">${t('Web oficial')} ↗</a>` : ''}</div>
-      ${item.tags.length || item.origin !== 'liteapi' ? `<div class="tags">${item.origin === 'osm' ? `<a class="tag osm" href="${esc(item.source)}" target="_blank" rel="noopener noreferrer" title="${t('Ficha en OpenStreetMap')}">🗺️ OpenStreetMap</a>` : ''}${item.origin === 'ai' ? `<span class="tag osm" title="${t('Datos sugeridos por IA: compruébalos antes de viajar')}">✨ ${t('Sugerido por IA')}</span>` : ''}${item.tags.map((x) => `<span class="tag">${esc(t(x))}</span>`).join('')}</div>` : ''}
-      ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
-      ${facilities.length ? `<ul class="fac-list">${facilities.slice(0, 6).map((f) => `<li title="${esc(t(f.label))}"><span aria-hidden="true">${f.icon}</span> ${esc(t(f.label))}</li>`).join('')}</ul>` : ''}
-      <div class="stat-boxes">
-        <div class="stat-box hi"><b>${s.minPrice != null ? eur(s.minPrice) : '—'}</b><span>${t('Desde')}</span></div>
-        <div class="stat-box"><b>${s.avgPrice != null ? eur(s.avgPrice) : '—'}</b><span>${t('Media')}</span></div>
-        <div class="stat-box"><b>${s.freeDays}/${item.calendar.length}</b><span>${t('Días libres')}</span></div>
+      <div class="hotel-info-top">
+        <div class="hotel-meta-row">
+          <span class="stay-type">${stayLabel ? `${esc(stayLabel)} · ` : ''}${esc(item.city)}</span>
+          <span class="hotel-addr">${item.address ? mapLink(item, item.address) : esc(item.country)}${item.website ? ` · <a href="${esc(item.website)}" target="_blank" rel="noopener noreferrer">${t('Web oficial')} ↗</a>` : ''}</span>
+        </div>
+        <h3>${live ? `<button type="button" class="link-title" data-act="info">${esc(item.name)}</button>` : esc(item.name)}${item.stars ? ` <span class="stars" aria-label="${t('{n} estrellas', { n: item.stars })}">${'★'.repeat(item.stars)}</span>` : ''}</h3>
+        ${item.tags.length || item.origin !== 'liteapi' ? `<div class="tags">${item.origin === 'osm' ? `<a class="tag osm" href="${esc(item.source)}" target="_blank" rel="noopener noreferrer" title="${t('Ficha en OpenStreetMap')}">🗺️ OpenStreetMap</a>` : ''}${item.origin === 'ai' ? `<span class="tag osm" title="${t('Datos sugeridos por IA: compruébalos antes de viajar')}">✨ ${t('Sugerido por IA')}</span>` : ''}${item.tags.map((x) => `<span class="tag">${esc(t(x))}</span>`).join('')}</div>` : ''}
+        ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
+        ${facilities.length ? `<ul class="fac-list">${facilities.slice(0, 4).map((f) => `<li title="${esc(t(f.label))}"><span aria-hidden="true">${f.icon}</span> ${esc(t(f.label))}</li>`).join('')}</ul>` : ''}
+        ${insight ? `<p class="insight">📉 ${insight}</p>` : ''}
       </div>
-      ${insight ? `<p class="insight">📉 ${insight}</p>` : ''}
+      <div class="hotel-price-bar">
+        <div class="hotel-price-col">
+          <span class="price-kicker">${t('Desde')}${s.avgPrice != null ? ` · ${t('Media')} ${eur(s.avgPrice)}` : ''}</span>
+          <span class="price-main">${displayNight != null ? eur(displayNight) : '—'} <small>/ ${t('noche')}</small></span>
+        </div>
+        <div class="hotel-cta-col">
+          <button class="btn primary book-btn" data-act="book" ${picked || best ? '' : 'disabled'}>${picked ? t('Reservar por {price} →', { price: eur(pickedTotal) }) : best ? t('Reservar por {price} →', { price: eur(best.total) }) : t('Reservar')}</button>
+          <div class="hotel-links">
+            <button type="button" class="text-action" data-act="history" aria-expanded="${!!ui.historyOpen}">${t('Ver evolución de precios')}</button>
+            ${live ? `<button type="button" class="text-action" data-act="info">${t('Ver detalles del hotel')}</button>` : ''}
+          </div>
+        </div>
+      </div>
     </div>
     <div class="hotel-cal">
       ${renderCalendar(item, ui)}
-      <div class="selection">${selectionText(item, ui, false)}</div>
-    </div>
-    <div class="hotel-panel">
-      ${picked && !(best && ui.start === best.checkIn && ui.end === best.checkOut) ? `<div class="best-box on">
-        <span class="best-title">🗓️ ${t('Tu estancia')}</span>
-        <span class="best-dates">${fmtShort.format(toDate(ui.start))} → ${fmtShort.format(toDate(ui.end))}</span>
-        <span class="best-night">${t('{price}/noche', { price: eur(Math.round(pickedTotal / diffDays(ui.start, ui.end))) })}</span>
-        <span>${t('{price} total', { price: eur(pickedTotal) })} (${tn(diffDays(ui.start, ui.end), '{n} noche', '{n} noches')})</span>
-      </div>` : best ? `<button type="button" class="best-box${picked ? ' on' : ''}" data-act="best">
-        <span class="best-title">⭐ ${t('Mejor opción')}</span>
-        <span class="best-dates">${fmtShort.format(toDate(best.checkIn))} → ${fmtShort.format(toDate(best.checkOut))}</span>
-        <span class="best-night">${t('{price}/noche', { price: eur(bestNight) })}</span>
-        <span>${t('{price} total', { price: eur(best.total) })} (${tn(nights, '{n} noche', '{n} noches')})</span>
-      </button>` : ''}
-      <button class="btn primary book-btn" data-act="book" ${picked || best ? '' : 'disabled'}>${picked ? t('Reservar por {price} →', { price: eur(pickedTotal) }) : best ? t('Reservar por {price} →', { price: eur(best.total) }) : t('Reservar')}</button>
-      <button type="button" class="btn ghost history-btn" data-act="history" aria-expanded="${!!ui.historyOpen}">📈 ${t('Ver evolución de precios')}</button>
-      ${live ? `<button type="button" class="link-title small details-link" data-act="info">${t('Ver detalles del hotel')} →</button>` : ''}
+      <div class="cal-footer">
+        <span class="cal-selection"><span class="cal-dot" aria-hidden="true"></span><span>${selectionText(item, ui, false)}</span></span>
+        ${best ? `<button type="button" class="cal-best-btn" data-act="best" title="${esc(fmtShort.format(toDate(best.checkIn)) + ' → ' + fmtShort.format(toDate(best.checkOut)))}">${t('Más barato')}</button>` : ''}
+      </div>
     </div>
     ${ui.historyOpen ? `<div class="hotel-chart">${renderChart(item, ui, false)}</div>` : ''}`;
   bindCard(el, item, false);
@@ -850,13 +874,15 @@ function renderCalendar(item, ui) {
     if (ui.start && (iso === ui.start || iso === ui.end)) cls.push('sel');
     else if (ui.start && ui.end && iso > ui.start && iso < ui.end) cls.push('in-range');
     const label = `${fmtDay.format(toDate(iso))}: ${d.pending ? t('cargando precio') : d.available ? t('libre, {price} €', { price: d.price }) : item.liveFlight ? t('sin vuelo') : t('completo')}`;
-    cells += `<button class="${cls.join(' ')}" data-date="${iso}" aria-label="${label}"><span>${n}</span><small>${d.pending ? '…' : d.available ? d.price : '—'}</small></button>`;
+    cells += `<button class="${cls.join(' ')}" data-date="${iso}" aria-label="${label}"><span>${n}</span><small>${d.pending ? '…' : d.available ? `${d.price}€` : '—'}</small></button>`;
   }
   return `<div class="cal">
     <div class="cal-head">
-      <button data-act="prev" aria-label="${t('Mes anterior')}" ${ui.month <= 0 ? 'disabled' : ''}>‹</button>
       <strong>${cap(fmtMonth.format(mDate))}</strong>
-      <button data-act="next" aria-label="${t('Mes siguiente')}" ${ui.month >= months - 1 ? 'disabled' : ''}>›</button>
+      <div class="cal-nav">
+        <button data-act="prev" aria-label="${t('Mes anterior')}" ${ui.month <= 0 ? 'disabled' : ''}>‹</button>
+        <button data-act="next" aria-label="${t('Mes siguiente')}" ${ui.month >= months - 1 ? 'disabled' : ''}>›</button>
+      </div>
     </div>
     <div class="cal-grid">${cells}</div>
     <div class="cal-legend">
@@ -892,7 +918,16 @@ function renderChart(item, ui, isFlight, title) {
   const cheapLabel = cheap
     ? `<span class="cheap-label" style="left:${((ci + 0.5) / n) * 100}%;top:${100 - (cheap.price / max) * 100}%">▼ ${eur(cheap.price)}</span>`
     : '';
+  const peak = free.length ? Math.max(...free.map((d) => d.price)) : null;
+  const avg = free.length ? Math.round(free.reduce((a, d) => a + d.price, 0) / free.length) : null;
+  const savePct = cheap && peak && peak > cheap.price ? Math.round(((peak - cheap.price) / peak) * 100) : null;
+  const kpis = cheap ? `<div class="chart-kpis">
+    <div class="chart-kpi chart-kpi--good"><span>${t('Más barato')}</span><strong>${eur(cheap.price)}</strong></div>
+    <div class="chart-kpi"><span>${t('Media')}</span><strong>${avg != null ? eur(avg) : '—'}</strong></div>
+    <div class="chart-kpi chart-kpi--primary"><span>${t('Ahorro vs pico')}</span><strong>${savePct ? `-${savePct} %` : '—'}</strong></div>
+  </div>` : '';
   return `<div class="chart-wrap">
+    ${kpis}
     <div class="chart-title">
       <span><strong>${title || (isFlight ? t('Precio por billete') : t('Precio por noche'))}</strong> · ${t('{n} días', { n })}</span>
       <span class="legend"><span><i style="background:var(--series-1)"></i>${t('Libre')}</span><span><i style="background:var(--muted-bar)"></i>${t('Completo')}</span></span>
@@ -2183,8 +2218,8 @@ filters.checkIn.max = addDays(filters.checkIn.min, 330);
   const hub = document.body.dataset.hub;
   if (state.view === 'hotels') {
     setView(start);
-    if (!hub) search('auto');
-    else if (hub === 'whereTo') $('#aiQuery')?.focus({ preventScroll: true });
+    if (!hub) search('auto', params.has('escape') ? params.get('hotel') : null);
+    else if (hub === 'whereTo') setSearchMode('ai', true);
   }
 })();
 

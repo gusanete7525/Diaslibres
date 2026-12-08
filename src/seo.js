@@ -1,3 +1,5 @@
+import { bridgeHome, gandiaPhotos } from './bridge.js';
+import { gamergyHome } from './gamergy.js';
 // Páginas para buscadores, en cada idioma de la web:
 //   /hoteles/<ciudad>, /hoteles/<ciudad>/<filtro> (con-piscina, todo-incluido…) y /vuelos/<origen>-<destino>
 //   (en inglés /en/hotels/…, /en/flights/…; en francés /fr/hotels/…, /fr/vols/…; etc.).
@@ -117,7 +119,7 @@ export function seasonalPage(kind, day = todayISO()) {
     seasonal: { kind, active, guide: blackFriday ? '' : christmasCityGuide(day) },
     html: blackFriday
       ? `<h2>Cómo comprobamos los descuentos</h2><p>Mostramos el precio anterior y el actual de la misma tarifa cuando el proveedor facilita ambos. El importe se vuelve a comprobar antes de pagar.</p><p><a href="/navidad">Ver viajes de Navidad y escapadas a la nieve</a></p>`
-      : `<h2>Destinos de esquí</h2><img class="ski-illustration" src="/img/esqui-2026.jpg" width="1200" height="600" alt="Ilustración de una estación de esquí en una montaña nevada" loading="lazy" />${links(skiLinks)}<p>Comprueba la ubicación del hotel antes de reservar. Las tarifas de alojamiento no incluyen forfait, alquiler de equipo ni clases. Consulta la apertura de pistas con la estación.</p><h2>Más viajes para estas fechas</h2>${links([['/escapadas','Escapadas en España y el extranjero'],['/vuelos','Comparar vuelos por fecha'],['/black-friday','Black Friday de viajes']])}`,
+      : `<h2>Destinos de esquí</h2><img class="ski-illustration" src="/img/esqui-2026.jpg" width="1200" height="600" alt="Ilustración de una estación de esquí en una montaña nevada" loading="lazy" />${links(skiLinks)}<p>Comprueba la ubicación del hotel antes de reservar. Las tarifas de alojamiento no incluyen forfait, alquiler de equipo ni clases. Consulta la apertura de pistas con la estación.</p><h2>Más viajes para estas fechas</h2>${links([['/escapadas','Escapadas en España y el extranjero'],['/vuelos','Comparar vuelos por fecha']])}`,
   };
 }
 
@@ -144,14 +146,15 @@ function christmasCityGuide(day) {
   </section>`;
 }
 
-function homePromotionCards(blackFriday) {
-  const cards = [
-    ['/navidad#europa-en-navidad', 'navidad-colmar.jpg', 'Europa en Navidad'],
-    ['/navidad#escapeFeatured', 'esqui-2026.jpg', 'Escapadas de esquí'],
+function homePromotionCards(gamergy) {
+  const chips = [
+    ['/navidad#europa-en-navidad', 'Europa en Navidad', 'christmas'],
+    ['/navidad#escapeFeatured', 'Escapadas de esquí', 'ski'],
+    ...(gamergy ? [['#gamergy-madrid', 'GAMERGY Madrid', 'event']] : []),
   ];
-  return `<nav class="home-promo-cards" aria-label="Viajes de temporada">${cards.map(([href, image, label]) =>
-    `<a class="home-promo-card" href="${esc(href)}"><img src="/img/${esc(image)}" width="1200" height="600" alt="" /><span>${esc(label)}</span></a>`
-  ).join('')}${blackFriday ? '<a class="home-promo-card home-promo-card--black-friday" href="/black-friday"><strong>Black<br /> Friday</strong><span>Ver promociones</span></a>' : ''}</nav>`;
+  return `<nav class="home-promo-chips" aria-label="Ideas rápidas"><span class="promo-label">Ideas rápidas:</span>${chips.map(([href, label, kind]) =>
+    `<a class="promo-chip promo-chip--${kind}" href="${esc(href)}"><span>${esc(label)}</span></a>`
+  ).join('')}</nav>`;
 }
 
 // ---------- Datos de cada ciudad (de la lista completa de sus hoteles) ----------
@@ -283,7 +286,11 @@ export function cityPage(lang, city, filter, stats) {
   const t = (k, v = {}) => tr(lang, k, { city: name, ...v });
   const fTitle = filter ? t(filter.title) : null;
   const fs = filter && stats?.filters?.[filter.id];
-  const searchCopy = filter ? HOTEL_SEARCH_COPY[lang]?.[slug(name)]?.[filter.id] : undefined;
+  const gandia = lang === 'es' && !filter && slug(name) === 'gandia';
+  const searchCopy = gandia ? {
+    title: 'Hoteles en Gandía: playa, centro y precios',
+    description: 'Compara hoteles y apartamentos en la playa y el centro de Gandía. Consulta precios y disponibilidad para tus fechas, incluido el Senator Gandia.',
+  } : filter ? HOTEL_SEARCH_COPY[lang]?.[slug(name)]?.[filter.id] : undefined;
   const intro = searchCopy?.description ?? (filter ? t('{title}: compara el precio de cada noche de los próximos 30 días y mira qué días están libres.', { title: fTitle }) : t('Todos los hoteles de {city} con su calendario de disponibilidad y el precio de cada noche de los próximos 30 días.'));
   const parts = [`<p>${esc(intro)}</p>`];
   let faqs = [];
@@ -325,6 +332,7 @@ export function cityPage(lang, city, filter, stats) {
     destination: name,
     filters: filter ? { fac: filter.fac, board: filter.board, minStars: filter.minStars, sort: filter.sort, stay: filter.stay } : null,
     html: parts.join(''),
+    guide: gandia ? `<section class="seo-intro gandia-guide">${gandiaPhotos()}</section>` : '',
     ld,
     // Un filtro sin hoteles que lo cumplan no es una página útil para Google. Si aún no hay datos de la ciudad (por
     // ejemplo justo después de reiniciar el servidor) no se sabe: la página se deja indexable.
@@ -363,12 +371,14 @@ export function routePage(lang, o, d) {
 export function homePage(lang, noindex, day = todayISO()) {
   const christmas = Boolean(christmasCampaign('es', day, null));
   const blackFriday = day >= '2026-11-23' && day <= '2026-11-30';
+  const bridge = lang === 'es' ? bridgeHome(day) : '';
+  const gamergy = lang === 'es' ? gamergyHome(day) : '';
   return {
     key: { type: 'home' },
     title: tr(lang, 'DíasLibres · Escapadas según tus días libres y presupuesto'),
     description: tr(lang, 'Dinos cuántos días tienes libres y tu presupuesto. Descubre destinos con fechas flexibles y compara el total del alojamiento antes de reservar.'),
     noindex,
-    homeCampaign: { christmas, blackFriday },
+    homeCampaign: { christmas, blackFriday, bridge, gamergy },
   };
 }
 
@@ -547,16 +557,15 @@ export function renderPage(html, page, { site, verification, facebookAppId, lang
     if (guide) out = out.replace('<section id="escapeFeatured"', () => `${guide}<section id="escapeFeatured"`);
     if (!active) out = out.replace('<section id="escapeFeatured"', '<section id="escapeFeatured" hidden');
   } else if (page.homeCampaign?.christmas) {
-    out = out.replace(/<img src="\/img\/hero\.jpg"[^>]*>/, '<img src="/img/navidad-2026.jpg" width="1200" height="600" alt="" fetchpriority="high" />');
-    if (lang === 'es') {
-      out = out.replace('<div class="quick-search">', () => `${homePromotionCards(page.homeCampaign.blackFriday)}<div class="quick-search">`);
-    }
+    out = out.replace(/<img[^>]*src="\/img\/hero\.jpg"[^>]*>/, '<img class="hero-bg" src="/img/navidad-2026.jpg" width="1200" height="600" alt="" fetchpriority="high" />');
   }
   if (page.homeCampaign) {
+    const { christmas, bridge = '', gamergy = '' } = page.homeCampaign;
+    const seasonal = christmas && lang === 'es' ? homePromotionCards(gamergy) : '';
     out = out
-      .replace('<body>', page.homeCampaign.christmas ? '<body class="home-page christmas-theme">' : '<body class="home-page">')
-      .replace(/(<figure class="hero-visual">[\s\S]*?<\/figure>)([\s\S]*?)(<section id="escapeFeatured"[\s\S]*?<\/section>)/,
-        (_, visual, between, escapes) => `<div class="home-first-look">${escapes}${visual}</div>${between}`);
+      .replace('<body>', christmas ? '<body class="home-page christmas-theme">' : '<body class="home-page">')
+      .replace('<!--HOME_PROMOTIONS-->', () => seasonal)
+      .replace('<!--HOME_CAMPAIGNS-->', () => bridge + gamergy);
   }
   if (key.type === 'city' || key.type === 'route') {
     out = out.replace(/<p class="sub"[^>]*>[^<]*<\/p>/, () => `<p class="sub">${esc(page.description)}</p>${page.resultsLink ? `<a class="btn primary" href="#results">${esc(page.resultsLink)}</a>` : ''}`);
@@ -572,6 +581,7 @@ export function renderPage(html, page, { site, verification, facebookAppId, lang
   if (page.html) {
     out = out.replace('<main id="results" class="results" aria-live="polite"></main>', `<main id="results" class="results" aria-live="polite"><section class="seo-intro">${page.html}</section></main>`);
   }
+  if (page.guide) out = out.replace(/(<main id="results"[\s\S]*?<\/main>)/, (_, results) => results + page.guide);
   return out;
 }
 
@@ -591,7 +601,7 @@ export const SITEMAP_FILTER_MIN = 10;
 export function sitemap(site, lang, statsOf = () => null) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [[homeUrl(lang), 'daily', '1.0'], ...HUBS.map((k) => [hubUrl(lang, k), 'weekly', '0.9'])];
-  if (lang === 'es') urls.push(['/navidad', 'weekly', '0.8'], ['/black-friday', 'weekly', '0.8']);
+  if (lang === 'es') urls.push(['/navidad', 'weekly', '0.8']);
   for (const c of CITIES) {
     urls.push([cityUrl(lang, c), 'daily', '0.8']);
     const s = statsOf(c);
@@ -604,8 +614,13 @@ export function sitemap(site, lang, statsOf = () => null) {
   }
   if (SITEMAP_FULL_LANGS.has(lang)) for (const [o, d] of ROUTE_CITIES) urls.push([routeUrl(lang, o, d), 'daily', '0.7']);
   if (lang === 'es') urls.push(['/legal.html', 'yearly', '0.2']);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map(([p, f, pr]) => `  <url><loc>${esc(site + p)}</loc><lastmod>${today}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`)
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls
+    .map(([p, f, pr]) => {
+      const images = lang === 'es' && p === '/hoteles/gandia'
+        ? ['gandia-playa-puente.webp', 'gandia-palau-puente.webp'].map((file) => `<image:image><image:loc>${esc(site + '/img/' + file)}</image:loc></image:image>`).join('')
+        : '';
+      return `  <url><loc>${esc(site + p)}</loc><lastmod>${today}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority>${images}</url>`;
+    })
     .join('\n')}\n</urlset>\n`;
 }
 

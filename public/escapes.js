@@ -93,31 +93,51 @@ async function discover(scroll = false) {
     if (data.market?.theme === 'black-friday' && !data.results.length) status.textContent = 'Nuitée no devolvió descuentos verificables en las fechas consultadas.';
     if (data.sandbox) status.textContent += ' ' + t('Entorno de pruebas: estos precios no son ofertas para reservar.');
     const trips = [];
+    const budget = scroll && form.elements.budget?.value ? Number(form.elements.budget.value) : null;
     for (const offer of data.results) {
       const card = element('article', '', list, 'escape-card');
-      if (!preview && offer.photo?.startsWith('https://')) {
+      const datesText = `${date(offer.checkIn)} – ${date(offer.checkOut)} · ${data.nights} ${t('noches')}`;
+      if (offer.photo?.startsWith('https://')) {
+        const media = element('div', '', card, 'escape-card-media');
         const image = document.createElement('img');
-        image.src = offer.photo; image.alt = offer.name; image.loading = 'lazy'; image.width = 400; image.height = 160;
-        card.append(image);
+        image.src = offer.photo; image.alt = offer.name; image.loading = 'lazy'; image.width = 400; image.height = 184;
+        media.append(image);
+        element('span', `${money(offer.total)} ${t('total')}`, media, 'escape-price-badge');
+        element('span', datesText, media, 'escape-date-badge');
       }
-      const summary = element('div', '', card, 'escape-summary');
+      const body = element('div', '', card, 'escape-body');
+      const top = element('div', '', body);
+      const summary = element('div', '', top, 'escape-summary');
       element('h3', offer.city, summary);
-      element('p', `${date(offer.checkIn)} – ${date(offer.checkOut)} · ${data.nights} ${t('noches')}`, summary, 'escape-dates');
       element('p', money(offer.total), summary, 'escape-total');
-      const details = preview ? element('details', '', card, 'escape-card-details') : card;
-      if (preview) element('summary', t('Ver detalles del hotel'), details);
-      element('p', offer.name, details);
-      element('small', t('Total a pagar online · 2 adultos · 1 habitación'), details);
-      if (offer.promotion?.percent > 0 && offer.promotion.originalTotal > offer.total) {
-        element('small', t('Descuento verificado: {percent}% · antes {price}', { percent: offer.promotion.percent, price: money(offer.promotion.originalTotal) }), details, 'market-discount');
+      if (!offer.photo?.startsWith('https://')) element('p', datesText, summary, 'escape-dates');
+      element('p', offer.name, top, 'escape-hotel-name');
+      if (budget && budget > 0) {
+        const compareTotal = offer.knownTotal || offer.total;
+        const diff = budget - compareTotal;
+        const pct = Math.min(100, Math.round((compareTotal / budget) * 100));
+        const bar = element('div', '', top, 'budget-bar');
+        const row = element('div', '', bar, 'budget-bar-row');
+        element('span', t('Presupuesto ({price})', { price: money(budget) }), row);
+        element('span', diff >= 0 ? `-${money(diff)}` : `+${money(Math.abs(diff))}`, row, diff >= 0 ? 'budget-bar-delta' : 'budget-bar-delta budget-bar-delta--over');
+        const track = element('div', '', bar, 'budget-track');
+        const fill = element('div', '', track, diff < 0 ? 'budget-fill budget-fill--over' : pct >= 90 ? 'budget-fill budget-fill--tight' : 'budget-fill');
+        fill.style.width = `${pct}%`;
       }
-      if (offer.roomName) element('small', offer.roomName, details);
-      for (const tax of offer.payAtHotel) element('small', `${t('A pagar en el hotel')}: ${tax.amount} ${tax.currency} · ${tax.description}`, details);
-      if (offer.knownTotal > offer.total) element('small', t('Total con tasas conocidas: {price}', { price: money(offer.knownTotal) }), details);
-      element('small', t('Comprobado a las {time}. Precio sujeto a disponibilidad; se vuelve a comprobar antes de pagar.', { time: new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(offer.checkedAt)) }), details);
+      element('small', t('Total a pagar online · 2 adultos · 1 habitación'), top);
+      if (offer.promotion?.percent > 0 && offer.promotion.originalTotal > offer.total) {
+        element('small', t('Descuento verificado: {percent}% · antes {price}', { percent: offer.promotion.percent, price: money(offer.promotion.originalTotal) }), top, 'market-discount');
+      }
+      if (offer.roomName) element('small', offer.roomName, top);
+      for (const tax of offer.payAtHotel) element('small', `${t('A pagar en el hotel')}: ${tax.amount} ${tax.currency} · ${tax.description}`, top);
+      if (offer.knownTotal > offer.total) element('small', t('Total con tasas conocidas: {price}', { price: money(offer.knownTotal) }), top);
+      element('small', t('Comprobado a las {time}. Precio sujeto a disponibilidad; se vuelve a comprobar antes de pagar.', { time: new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(offer.checkedAt)) }), top);
       const url = new URL(location.pathname, location.origin);
       url.search = new URLSearchParams({ escape: offer.id, destination: offer.city, checkIn: offer.checkIn, nights: data.nights });
-      const link = element('a', t('Ver disponibilidad y precio actual'), details, 'btn primary');
+      const footer = element('div', '', body, 'escape-card-footer');
+      const perNight = data.nights ? `${money(offer.total / data.nights)} / ${t('noche')}` : '';
+      element('small', perNight, footer);
+      const link = element('a', t('Ver disponibilidad y precio actual'), footer, 'btn primary');
       link.href = url.href;
       // Only verified production offers matching the visible cards get structured prices.
       if (!data.sandbox) trips.push({ '@type': 'TouristTrip', name: `${offer.city} · ${data.days} ${t('Días')}`, touristType: t('2 adultos'), itinerary: { '@type': 'Place', name: offer.city }, offers: { '@type': 'Offer', price: offer.total, priceCurrency: 'EUR', url: url.href, description: t('Total a pagar online · 2 adultos · 1 habitación'), validFrom: offer.checkedAt } });
