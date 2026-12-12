@@ -84,7 +84,9 @@ test('búsqueda IA (intérprete local) entiende frases en español', async () =>
   assert.equal(r.body.nights, 7);
   assert.equal(r.body.sort, 'price');
   assert.ok(r.body.tags.includes('playa'));
-  assert.match(r.body.checkIn, /-12-01$/);
+  // «en diciembre» sin día = primer día futuro del mes: el 1 si aún no ha pasado, hoy si ya pasó.
+  const today = new Date().toISOString().slice(0, 10);
+  assert.ok(/-12-01$/.test(r.body.checkIn) || r.body.checkIn === today, `checkIn=${r.body.checkIn}`);
 
   const fl = localParse('vuelos de Madrid a Roma por menos de 120 euros');
   assert.equal(fl.kind, 'flight');

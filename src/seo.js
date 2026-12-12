@@ -543,7 +543,8 @@ export function renderPage(html, page, { site, verification, facebookAppId, lang
     const { kind, active, guide } = page.seasonal;
     const ski = kind === 'navidad';
     const label = ski ? 'Ver alojamientos para esquiar' : 'Ver descuentos de hoteles';
-    const navigation = `<nav class="seasonal-actions" aria-label="Viajes de temporada">${ski ? '<a class="btn primary" href="#europa-en-navidad">Europa en Navidad</a>' : ''}<a class="btn ${ski ? 'ghost' : 'primary'}" href="${active ? '#escapeFeatured' : ski ? '#results' : '/hoteles'}">${label}</a><a class="btn ghost" href="${ski ? '/black-friday' : '/navidad'}">${ski ? 'Black Friday' : 'Viajes de Navidad'}</a></nav>`;
+    // Black Friday terminó (la ruta /black-friday devuelve 410): en Navidad se enlaza a escapadas.
+    const navigation = `<nav class="seasonal-actions" aria-label="Viajes de temporada">${ski ? '<a class="btn primary" href="#europa-en-navidad">Europa en Navidad</a>' : ''}<a class="btn ${ski ? 'ghost' : 'primary'}" href="${active ? '#escapeFeatured' : ski ? '#results' : '/hoteles'}">${label}</a><a class="btn ghost" href="${ski ? '/escapadas' : '/navidad'}">${ski ? 'Escapadas destacadas' : 'Viajes de Navidad'}</a></nav>`;
     out = out
       .replace('<body>', `<body data-seasonal="${kind}"${active ? ' data-seasonal-active="true"' : ''}>`)
       .replace(/<p class="eyebrow"[^>]*>[^<]*<\/p>/, `<p class="eyebrow">${esc(page.crumb)}</p>`)
