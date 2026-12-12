@@ -70,6 +70,22 @@ export function cheapestStay(calendar, nights) {
   return best;
 }
 
+// Ventana de `nights` noches libres más cercana a `targetISO` (distancia en días; empate: la más barata).
+// Solo usa días realmente libres del calendario: no inventa disponibilidad ni precios.
+export function nearestStay(calendar, nights, targetISO) {
+  let best = null;
+  for (let i = 0; i + nights <= calendar.length; i++) {
+    const slice = calendar.slice(i, i + nights);
+    if (!slice.every((d) => d.available)) continue;
+    const total = slice.reduce((s, d) => s + d.price, 0);
+    const dist = Math.abs(daysBetween(slice[0].date, targetISO));
+    if (!best || dist < best.dist || (dist === best.dist && total < best.total)) {
+      best = { checkIn: slice[0].date, checkOut: addDays(slice[0].date, nights), total, dist };
+    }
+  }
+  return best;
+}
+
 function summarize(calendar) {
   const free = calendar.filter((d) => d.available);
   const prices = free.map((d) => d.price);
@@ -109,17 +125,29 @@ export function searchHotels(bookings, f = {}, extra = []) {
   });
 
   if (f.maxPrice) list = list.filter((h) => h.summary.minPrice !== null && h.summary.minPrice <= Number(f.maxPrice));
-  // Si se pide una fecha concreta, se ordenan primero los hoteles libres esas noches.
+  // Si se pide una fecha concreta, se ordenan primero los hoteles libres esas noches y se
+  // calcula la ventana libre más cercana para proponer alternativas (sin inventar nada).
+  let requested = null;
   if (isISODate(f.checkIn)) {
     const ci = daysBetween(start, f.checkIn);
     const freeThen = (h) => h.calendar.slice(ci, ci + nights).length === nights && h.calendar.slice(ci, ci + nights).every((d) => d.available);
     list.sort((a, b) => Number(freeThen(b)) - Number(freeThen(a)));
+    const checkOut = addDays(f.checkIn, nights);
+    const wantedTotal = (h) => {
+      const slice = h.calendar.slice(ci, ci + nights);
+      return slice.length === nights ? slice.reduce((s, d) => s + d.price, 0) : null;
+    };
+    for (const h of list) {
+      const near = nearestStay(h.calendar, nights, f.checkIn);
+      if (near) h.nearestStay = { checkIn: near.checkIn, checkOut: near.checkOut, total: near.total, wantedTotal: wantedTotal(h) };
+    }
+    requested = { checkIn: f.checkIn, checkOut, nights, freeHotels: list.filter(freeThen).length };
   } else if (f.sort === 'price') {
     list.sort((a, b) => (a.summary.minPrice ?? 1e9) - (b.summary.minPrice ?? 1e9));
   } else {
     list.sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || a.name.localeCompare(b.name, 'es'));
   }
-  return { start, days, nights, results: list };
+  return { start, days, nights, results: list, requested };
 }
 
 export function searchFlights(bookings, f = {}) {

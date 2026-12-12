@@ -649,13 +649,59 @@ quickForms.flights.addEventListener('submit', (e) => {
 
 
 // ---------- Render ----------
+// Banner de alternativas cuando las fechas pedidas no tienen plaza: propone las ventanas
+// libres más cercanas de cada alojamiento (solo con datos reales del calendario) y permite
+// quitar las fechas con un clic para ver todos los días libres.
+function altBanner(list) {
+  if (state.view !== 'hotels') return '';
+  const checkIn = filters.checkIn.value;
+  if (!checkIn) return '';
+  const n = state.data.nights;
+  const checkOut = addDays(checkIn, n);
+  const windowFree = (item) => {
+    const i = diffDays(state.data.start, checkIn);
+    const slice = i >= 0 ? item.calendar.slice(i, i + n) : [];
+    return slice.length === n && slice.every((d) => d.available);
+  };
+  const anyFree = list.some(windowFree);
+  if (anyFree) return '';
+  const alts = list
+    .map((item) => ({ item, stay: item.nearestStay || item.bestStay }))
+    .filter((x) => x.stay)
+    .sort((a, b) => diffDays(checkIn, a.stay.checkIn) - diffDays(checkIn, b.stay.checkIn) || a.stay.total - b.stay.total)
+    .slice(0, 5);
+  const rows = alts.map(({ item, stay }) => {
+    const delta = Number.isFinite(stay.wantedTotal) && stay.wantedTotal !== null
+      ? ` · ${stay.total === stay.wantedTotal ? t('mismo precio') : (stay.total > stay.wantedTotal ? '+' : '−') + eur(Math.abs(stay.total - stay.wantedTotal))}`
+      : '';
+    return `<li><strong>${esc(item.name)}</strong>: ${fmtDay.format(toDate(stay.checkIn))} → ${fmtDay.format(toDate(stay.checkOut))} · ${eur(stay.total)}${delta}</li>`;
+  }).join('');
+  return `<div class="alt-banner" role="status">
+    <p>💡 ${esc(t('Sin plazas libres del {from} al {to}. Estas son las fechas más cercanas con disponibilidad:', { from: fmtDay.format(toDate(checkIn)), to: fmtDay.format(toDate(checkOut)) }))}</p>
+    ${rows ? `<ul>${rows}</ul>` : ''}
+    <button type="button" class="btn ghost" data-alt-clear>${esc(t('Quitar fechas y ver todos los días libres'))}</button>
+  </div>`;
+}
+
+function bindAltClear() {
+  results.querySelectorAll('[data-alt-clear]').forEach((b) => b.addEventListener('click', () => {
+    filters.checkIn.value = '';
+    search();
+    showResults();
+  }));
+}
+
 function renderResults() {
   const { results: list } = state.data;
   const osm = state.data.osm;
   const ai = state.data.ai;
   const warnings = [osm?.error, ai?.error].filter(Boolean).map((w) => `<p class="count">⚠️ ${esc(w)}</p>`).join('');
   if (!list.length) {
-    results.innerHTML = warnings + `<p class="empty">${t('No hay resultados con esos filtros. Prueba con otra ciudad o quita algún filtro.')}</p>`;
+    const hint = state.view === 'hotels' && filters.checkIn.value
+      ? ` <button type="button" class="btn ghost" data-alt-clear>${esc(t('Quitar fechas y ver todos los días libres'))}</button>`
+      : '';
+    results.innerHTML = warnings + `<p class="empty">${t('No hay resultados con esos filtros. Prueba con otra ciudad o quita algún filtro.')}</p>${hint}`;
+    bindAltClear();
     return;
   }
   const one = list.length === 1;
@@ -678,11 +724,12 @@ function renderResults() {
   const headingTitle = state.view === 'hotels'
     ? (filters.destination.value.trim() ? esc(t('Hoteles en {city}', { city: filters.destination.value.trim() })) : esc(t('Alojamientos con calendario de días libres')))
     : esc(t('Vuelos disponibles'));
-  results.innerHTML = `<div class="results-header"><div class="results-heading"><h2>${headingTitle}</h2><p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<div class="live-progress" id="livePending"><div class="live-progress-row"><span class="wait-spinner" aria-hidden="true"></span><span>${esc(t('Cargando precios reales…'))}</span></div><div class="live-progress-track"><div class="live-progress-fill" style="width:12%"></div></div></div><p class="count" id="hiddenNote" hidden></p>` : ''}</div>${sortChips}</div>${warnings}`;
+  results.innerHTML = `<div class="results-header"><div class="results-heading"><h2>${headingTitle}</h2><p class="count">${total} ${kind}${osmNote}${liveNote}${boardNote} · ${state.data.start > new Date().toISOString().slice(0, 10) ? t('{n} días desde el {date}', { n: state.data.days, date: fmtDay.format(toDate(state.data.start)) }) : t('próximos {n} días', { n: state.data.days })}</p>${city}${live ? `<div class="live-progress" id="livePending"><div class="live-progress-row"><span class="wait-spinner" aria-hidden="true"></span><span>${esc(t('Cargando precios reales…'))}</span></div><div class="live-progress-track"><div class="live-progress-fill" style="width:12%"></div></div></div><p class="count" id="hiddenNote" hidden></p>` : ''}</div>${sortChips}</div>${warnings}${altBanner(list)}`;
   results.querySelectorAll('.sort-chip').forEach((chip) => chip.addEventListener('click', () => {
     filters.sort.value = chip.dataset.sort;
     search();
   }));
+  bindAltClear();
   setFooter(!!live);
   for (const item of list) results.append(renderCard(item));
   if (state.data.hasMore) results.append(moreHotelsButton());
