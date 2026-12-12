@@ -70,3 +70,56 @@ Tests: **131/131 PASS** (`npm test`) tras corregir el test de fecha (ver §5).
 - Desplegar la corrección de `/navidad` (push a `main` → Render despliega solo).
 - Implementar la propuesta del obstáculo nº 2 (resultados con calendario cuando las fechas exactas fallan).
 - Primera venta real: pendiente de verificar (prod tiene LiteAPI en vivo y pago customer; la prueba de pago sandbox usa tarjeta 4242… solo con clave `sand_…`).
+
+---
+
+# Fase 2 — 12/12/2026 (protocolo Gusansoft, coordinador ChatGPT)
+
+## 1. Preparación del despliegue
+
+- **SHA a desplegar:** `f41c790` (verificado: solo 3 archivos propios — `docs/AUDITORIA-COMERCIAL-2026-12-12.md`, `src/seo.js`, `test/api.test.js`; ningún cambio ajeno; árbol limpio).
+- **SHA nuevo local (pendiente de aprobación para push):** `2b0dfdb` — feature de alternativas de disponibilidad (ver §2).
+- **Pruebas:** 135/135 PASS en local (`npm test`, incluye 4 nuevas de `test/nearest-stay.test.js`).
+- **Reversión preparada:** `git revert <sha>` y push, o restaurar `origin/main` (`d62c1aa`) con `git push origin d62c1aa:main --force-with-lease`. Render despliega desde `main` con health check `/api/health`.
+- **Render:** `render.yaml` correcto (web service `diaslibres`, Node 22, `npm ci` + `npm start`, healthCheck `/api/health`, claves con `sync:false`, DB `diaslibres-db`). `origin/main` está en `d62c1aa`; `f41c790` y `2b0dfdb` aún no se han enviado.
+- **Push a main: BLOQUEADO hasta autorización expresa de Fernando.**
+
+## 2. Búsqueda de disponibilidad mejorada (entorno aislado, sin datos inventados)
+
+- `src/availability.js`: nueva `nearestStay(calendar, nights, target)` — ventana de noches **realmente libres** más cercana a la fecha pedida (empate: más barata). `/api/hotels` con `checkIn` devuelve además `requested: {checkIn, checkOut, nights, freeHotels}` y `nearestStay` por hotel con `wantedTotal` para calcular la diferencia de precio.
+- `public/app.js`: si ninguna ficha tiene plaza en las fechas pedidas, banner «Sin plazas libres del X al Y» con las **fechas más cercanas con disponibilidad**, precio total y diferencia (±€) de hasta 5 alojamientos, y botón «Quitar fechas y ver todos los días libres».
+- Verificado en local (Playwright, 0 errores de consola): búsqueda Gandía 18–21 dic (0 libres) → banner con alternativas (p. ej. Hotel Tres Anclas 15–18 dic, 383 € frente a 554 € pedidos) → al pulsar «Quitar fechas» se muestran todos los días libres. API: `requested.freeHotels: 0`, `nearestStay` coherente con el calendario.
+- Tests: 4 nuevas (135/135 PASS). No se inventa disponibilidad ni precios: todo sale del calendario real.
+
+## 3. Revisión de conversión (hallazgos)
+
+- **Precios claros:** el total se muestra antes de pagar («Total: 680,00 €» en el diálogo) y en cada tarjeta («incluye X € a pagar en el alojamiento» cuando aplica). OK.
+- **Confianza:** «🔒 Pago seguro con tarjeta, procesado por Stripe», «✓ Reservas gestionadas por nuestro socio Nuitee (LiteAPI)», enlaces a condiciones y privacidad con checkbox obligatorio. OK.
+- **Cancelación:** «Mis reservas» con doble confirmación + API `cancel` verificada. OK.
+- **Email:** Resend activo en producción (`reservas@diaslibres.gusansoft.com`). OK.
+- **Móvil:** 360×640 sin desbordamiento, CTA visible. OK.
+- **GAP:** `support.phone` y `support.whatsapp` son `null` en `/api/config` — no hay canal de atención visible. Recomendación: configurar al menos email de soporte visible.
+- **Abandono:** embudo medible con métricas existentes (booking_start → checkout_start → payment_return → confirmation_view).
+
+## 4. Captación gratuita (verificado/preparado)
+
+- Sitemaps: `es` 3.237 URLs, `en` 3.235, `fr/de/it/pt/nl` 371 (hubs + ciudades traducidas) — todos HTTP 200; `robots.txt` OK; IndexNow activo.
+- GSC: la propiedad de dominio ya está verificada (email Google 04/10/2026); pendiente enviar sitemaps restantes desde la consola (requiere acceso de Fernando).
+- Guías (puentes/festivos 2027, escapadas de fin de semana, vacaciones económicas, última hora) en ES/FR/EN: **plan preparado**, pendiente de creación de páginas y aprobación de despliegue.
+- Directorios turísticos gratuitos, redes y comunidades de viajeros, y Google Business Profile (solo si cumple los requisitos de elegibilidad de Google): **pendientes de ejecutar por Fernando** (requieren sus cuentas); no se ha publicado nada externo.
+
+## 5. Seguimiento comercial
+
+- Métricas existentes (`/api/metrics`, `/estadisticas` admin): visitantes (page_view), búsquedas (user_search), calendarios, inicios de reserva, inicios/errores de pago, regresos de pasarela, confirmaciones y reservas confirmadas reales del periodo.
+- Diferenciación prueba/real: en producción `live.sandbox=false`; las reservas de esta auditoría se hicieron solo en local (`live:false`) y quedaron en el store local, no en producción.
+- Ingresos reales y comisiones netas: dependen de LiteAPI/Stripe; se leerán del panel de LiteAPI cuando exista la primera venta.
+
+## 6. Validación
+
+- Unitarias+integración: 135/135 PASS. E2E local (Playwright): home, búsquedas, ficha, reserva de prueba, mis reservas, cancelación, vuelos, IA, banner de alternativas, móvil 360×640 — 0 errores de consola. Seguridad: suite `security.test.js` PASS. Rendimiento: TTFB prod 0,11 s. Regresión: suite completa PASS tras cada cambio.
+
+## Bloqueos
+
+1. Push a `main` pendiente de **autorización expresa de Fernando** (f41c790 y 2b0dfdb).
+2. GSC, directorios, redes y GBP requieren las cuentas de Fernando.
+3. Primera reserva comercial real pendiente de producirse y verificarse.
