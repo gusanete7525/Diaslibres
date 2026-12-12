@@ -2312,11 +2312,13 @@ const configReady = api('/api/config').then((config) => {
   if (config.flights === false) $('.search-modes [data-mode="flights"]').hidden = true;
   // Teléfono / WhatsApp de atención: solo si están configurados en el servidor.
   const contact = $('#trustContact');
-  if (contact && (config.support?.phone || config.support?.whatsapp)) {
+  const sup = config.support || {};
+  if (contact && (sup.phone || sup.whatsapp || sup.email)) {
     const links = [];
-    if (config.support.phone) links.push(`<a href="tel:${esc(config.support.phone.replace(/[^+d]/g, ''))}">☎ ${esc(config.support.phone)}</a>`);
-    if (config.support.whatsapp) links.push(`<a href="https://wa.me/${esc(config.support.whatsapp.replace(/D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>`);
-    contact.innerHTML = `${esc(t('¿Dudas? Llámanos'))}: ${links.join(' · ')}`;
+    if (sup.phone) links.push(`<a href="tel:${esc(sup.phone.replace(/[^+d]/g, ''))}">☎ ${esc(sup.phone)}</a>`);
+    if (sup.whatsapp) links.push(`<a href="https://wa.me/${esc(sup.whatsapp.replace(/D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>`);
+    if (sup.email) links.push(`<a href="mailto:${esc(sup.email)}">✉ ${esc(sup.email)}</a>`);
+    contact.innerHTML = `${esc(t(sup.phone || sup.whatsapp ? '¿Dudas? Llámanos o escríbenos' : '¿Dudas? Escríbenos'))}: ${links.join(' · ')}`;
     contact.hidden = false;
   }
   if (config.facilities) renderFacilityList();

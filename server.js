@@ -802,8 +802,9 @@ export function createApp({
     liveFlights, flights: liveFlights || !live, sandbox: live?.sandbox ?? null,
     facilities: Object.fromEntries(Object.entries(FACILITIES).map(([k, f]) => [k, { label: f.label, icon: f.icon }])),
     boards: BOARDS,
-    // Atención al cliente: SUPPORT_PHONE y SUPPORT_WHATSAPP (vacíos = no se enseña nada).
-    support: { phone: String(process.env.SUPPORT_PHONE || '').trim().slice(0, 30) || null, whatsapp: String(process.env.SUPPORT_WHATSAPP || '').trim().slice(0, 30) || null },
+    // Atención al cliente: SUPPORT_PHONE, SUPPORT_WHATSAPP y SUPPORT_EMAIL (vacíos = no se enseña nada).
+    // Por defecto, el email público de reservas (reply-to de los correos de confirmación).
+    support: { phone: String(process.env.SUPPORT_PHONE || '').trim().slice(0, 30) || null, whatsapp: String(process.env.SUPPORT_WHATSAPP || '').trim().slice(0, 30) || null, email: String(process.env.SUPPORT_EMAIL || 'reservas@diaslibre.com').trim().slice(0, 80) || null },
   }));
   app.get('/api/health', (_req, res) => res.json({ ok: true, live: !!live, sandbox: live?.sandbox ?? null, storage: store instanceof PgBookingStore ? 'postgres' : 'file', payment: live ? livePayment : null, flights: liveFlights, lastLiteApiError: live?.lastError ?? null, mail: mailer?.status ?? null }));
 
