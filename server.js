@@ -22,7 +22,7 @@ import { Accounts, COOKIE, publicUser, mergeHistory } from './src/accounts.js';
 import { METRIC_EVENTS, metricsHtml, countsAsPerson, parseExcludedIps } from './src/metrics.js';
 import { recommend } from './src/recommend.js';
 import { railOption, railFrom, railBookUrl, DOOR_FLIGHT } from './src/rail.js';
-import { LiteApi, LiteApiError, PriceChangedError, PaymentPendingError, occupancy, FACILITIES, BOARDS, STAY_TYPES } from './src/liteapi.js';
+import { LiteApi, LiteApiError, AvailabilityError, PriceChangedError, PaymentPendingError, occupancy, FACILITIES, BOARDS, STAY_TYPES } from './src/liteapi.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -262,6 +262,9 @@ export function createApp({
     });
   }
   app.get('/navidad', (req, res) => sendPage(req, res, seasonalPage('navidad'), 'es'));
+  for (const kind of ['ano-nuevo', 'reyes']) {
+    app.get('/' + kind, (req, res) => sendPage(req, res, seasonalPage(kind), 'es'));
+  }
   app.get('/black-friday', (req, res) => res.status(410).type('text').send('La promoción ha terminado.'));
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
@@ -828,7 +831,7 @@ export function createApp({
         return res.json(rest);
       } catch (err) {
         console.error('[liteapi]', err.message);
-        return res.status(400).json({ error: shown(err, 'No se pudo comprobar la habitación con el hotel. Inténtalo de nuevo o elige otra.') });
+        return res.status(400).json({ reason: err instanceof AvailabilityError ? 'unavailable' : 'quote_error', error: shown(err, 'No se pudo comprobar la habitación con el hotel. Inténtalo de nuevo o elige otra.') });
       }
     }
     try {

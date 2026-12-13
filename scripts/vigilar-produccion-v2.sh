@@ -97,4 +97,6 @@ if command -v psql >/dev/null; then
   fi
 fi
 
+# exit code refleja el estado actual: 1 si queda alguna alerta activa (aunque no sea nueva)
+ls "$STATE_DIR" 2>/dev/null | grep -q . && fail=1
 exit $fail

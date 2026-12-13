@@ -146,6 +146,7 @@ const noAvailability = (err) => {
 const STAY_ICON = { apartment: '🏢', house: '🏡', hostel: '🛏️' };
 
 export class LiteApiError extends Error {}
+export class AvailabilityError extends LiteApiError {}
 
 export class PaymentPendingError extends LiteApiError {
   constructor() {
@@ -506,12 +507,12 @@ export class LiteApi {
     }
     const offers = [...byKey.values()].sort((a, b) => a.total - b.total).slice(0, 25);
     if (!offers.length) {
-      throw new LiteApiError(boardOf(board)
+      throw new AvailabilityError(boardOf(board)
         ? `No quedan habitaciones con ${BOARDS[board].toLowerCase()} para esas fechas. Prueba otros días u otro régimen.`
         : 'Ya no quedan habitaciones para esas fechas. Elige otros días.');
     }
     let chosen = room ? offers.find((o) => o.key === room) : offers[0];
-    if (!chosen) throw new LiteApiError('Esa habitación ya no está disponible. Elige otra.');
+    if (!chosen) throw new AvailabilityError('Esa habitación ya no está disponible. Elige otra.');
     let refundablePick = null;
     if (!room && preferRefundable && !chosen.refundable) {
       const cheapest = chosen;

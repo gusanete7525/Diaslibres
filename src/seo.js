@@ -102,6 +102,25 @@ export const hubUrl = (lang, kind) => `${LANGS[lang].prefix}/${LANGS[lang][kind]
 const urlOf = (lang, key) => (key.type === 'city' ? cityUrl(lang, key.city, key.filter) : key.type === 'route' ? routeUrl(lang, key.o, key.d) : key.type === 'hub' ? hubUrl(lang, key.kind) : key.path || homeUrl(lang));
 
 export function seasonalPage(kind, day = todayISO()) {
+  if (kind === 'ano-nuevo' || kind === 'reyes') {
+    const reyes = kind === 'reyes';
+    const year = Number(day.slice(0, 4)) + (day.slice(5) > (reyes ? '01-05' : '01-01') ? 1 : 0);
+    const arrival = reyes ? `${year}-01-05` : `${year - 1}-12-31`;
+    const departure = reyes ? `${year}-01-07` : `${year}-01-02`;
+    const crumb = reyes ? 'Reyes' : 'Año Nuevo';
+    const h1 = `Hoteles para ${crumb} ${year}`;
+    const description = reyes
+      ? 'Elige dónde dormir después de la cabalgata del 5 de enero. Consulta las tarifas y las condiciones de cada habitación para Reyes.'
+      : 'Busca alojamiento para Nochevieja y Año Nuevo. Elige destino y fechas para consultar el precio de la estancia y la cancelación.';
+    return {
+      key: { type: 'seasonal', path: '/' + kind }, title: h1 + ' | DíasLibres', h1, crumb,
+      description, hub: kind, view: 'hotels', stay: { arrival: arrival < day ? day : arrival, departure },
+      html: `<h2>${reyes ? 'Viajar con niños en Reyes' : 'Antes de reservar para Nochevieja'}</h2>
+        <p>${reyes ? 'Indica las edades de los niños en la búsqueda manual para consultar la ocupación correcta. Comprueba el recorrido de la cabalgata antes de elegir zona.' : 'Comprueba la hora límite de llegada si viajas el 31 de diciembre. Consulta con el hotel si la tarifa incluye la cena de fin de año.'}</p>
+        <p>Revisa el total, los gastos que se pagan en el alojamiento y la política de cancelación antes de continuar al pago.</p>
+        ${links([reyes ? ['/ano-nuevo', 'Hoteles para Año Nuevo'] : ['/reyes', 'Hoteles para Reyes'], ['/navidad', 'Viajes de Navidad']])}`,
+    };
+  }
   const blackFriday = kind === 'black-friday';
   const active = blackFriday ? day >= '2026-11-23' && day <= '2026-11-30' : Boolean(christmasCampaign('es', day, null));
   const heading = blackFriday ? 'Black Friday de viajes' : 'Viajes de Navidad y escapadas a la nieve';
@@ -426,6 +445,7 @@ export function hubPage(lang, kind) {
       const select = (codes) => codes.map((code) => CITIES.find((city) => city.iata === code)).filter(Boolean);
       parts.push(section('Escapadas en España', cityLinks(select(['MAD', 'VLC', 'SVQ', 'GRX']))));
       parts.push(section('Escapadas al extranjero', cityLinks(select(['LIS', 'OPO', 'CDG', 'FCO', 'LHR', 'RAK']))));
+      parts.push(links([['/ano-nuevo', 'Hoteles para Año Nuevo'], ['/reyes', 'Hoteles para Reyes']]));
       if (christmasCampaign('es', todayISO(), null)) {
         parts.push('<p><a href="/navidad">Viajes en Navidad 2026: mercadillos, vuelos y escapadas de esquí</a></p>');
       }
@@ -539,7 +559,14 @@ export function renderPage(html, page, { site, verification, facebookAppId, lang
       .map(([l, u]) => `<a href="${esc(u.slice(site.length) || '/')}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${esc(LANGS[l].name)}</a>`).join(''))
     .replace('<!--POPULAR-->', popular(lang));
   if (page.h1) out = out.replace(/<h1( data-i18n)?>[\s\S]*?<\/h1>/, `<h1>${esc(page.h1)}</h1>`);
-  if (page.seasonal) {
+  if (page.stay) {
+    out = out
+      .replace(/<p class="eyebrow"[^>]*>[^<]*<\/p>/, `<p class="eyebrow">${esc(page.crumb)}</p>`)
+      .replace(/<p class="sub"[^>]*>[^<]*<\/p>/, `<p class="sub">${esc(page.description)}</p>`)
+      .replace('name="checkIn" type="date" required', `name="checkIn" type="date" required value="${page.stay.arrival}"`)
+      .replace('name="checkOut" type="date" required', `name="checkOut" type="date" required value="${page.stay.departure}"`)
+      .replace('<section id="escapeFeatured"', '<section id="escapeFeatured" hidden');
+  } else if (page.seasonal) {
     const { kind, active, guide } = page.seasonal;
     const ski = kind === 'navidad';
     const label = ski ? 'Ver alojamientos para esquiar' : 'Ver descuentos de hoteles';
@@ -602,7 +629,7 @@ export const SITEMAP_FILTER_MIN = 10;
 export function sitemap(site, lang, statsOf = () => null) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [[homeUrl(lang), 'daily', '1.0'], ...HUBS.map((k) => [hubUrl(lang, k), 'weekly', '0.9'])];
-  if (lang === 'es') urls.push(['/navidad', 'weekly', '0.8']);
+  if (lang === 'es') urls.push(['/navidad', 'weekly', '0.8'], ['/ano-nuevo', 'weekly', '0.8'], ['/reyes', 'weekly', '0.8']);
   for (const c of CITIES) {
     urls.push([cityUrl(lang, c), 'daily', '0.8']);
     const s = statsOf(c);

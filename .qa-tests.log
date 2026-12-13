@@ -1,0 +1,180 @@
+✔ entrar con el enlace del email, guardar búsquedas, salir y borrar la cuenta (175.3065ms)
+✔ el enlace caduca a los 30 minutos (22.1031ms)
+✔ Google: solo con el ID de cliente y un token válido para esa web (33.7751ms)
+✔ «Para ti» propone volver y destinos parecidos que aún no ha buscado (2.2383ms)
+✔ Apple: token firmado por Apple para esta web (125.1906ms)
+✔ Microsoft: solo cuentas personales, para esta web y con el mismo nonce (85.5956ms)
+✔ Microsoft con email que no es de Microsoft: se confirma por correo y queda unido por «sub» (102.0757ms)
+✔ Facebook: el token tiene que ser de esta app y traer email (24.7552ms)
+✔ «Mis reservas»: solo con la cuenta o con email + código; nadie ve ni cancela reservas ajenas (41.1767ms)
+✔ «Mis reservas»: muchos intentos fallidos se bloquean (68.7206ms)
+✔ los hoteles traen calendario y resumen de precios (89.0459ms)
+✔ filtra por destino y etiquetas (14.3448ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+✔ reservar un hotel ocupa los días y no permite sobre-reservar (82.5443ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a luis@test.com
+✔ reserva de vuelo y validaciones (11.777ms)
+✔ búsqueda IA (intérprete local) entiende frases en español (33.3968ms)
+✔ páginas para buscadores: ciudad, ruta, sitemap y robots (45.3309ms)
+✔ con SITE_URL, las otras direcciones redirigen al dominio propio (20.4606ms)
+✔ app.js se sirve minificado (978.1514ms)
+✔ la IA entiende las escalas de los vuelos (1.5657ms)
+✔ la web en otros idiomas: páginas, enlaces entre idiomas y filtros (20.1815ms)
+✔ la IA entiende otros idiomas (311.9074ms)
+[indexnow] 2943 páginas enviadas
+✔ IndexNow: clave publicada y envío de todas las páginas (31.7979ms)
+✔ apartamentos y casas: IA, filtro y páginas (11.4289ms)
+✔ la IA entiende días concretos, intervalos y personas (2.1209ms)
+✔ Colmar cotiza el alojamiento en la ciudad y el vuelo hasta su aeropuerto de acceso (5.1573ms)
+✔ un fallo de vuelos no oculta la tarifa de hotel (5.6389ms)
+✔ /hoteles/<ciudad>: la búsqueda de la lista lleva la ciudad (no «varias ciudades») y el de vuelos no (105.8347ms)
+✔ ciudades de LiteAPI en el idioma de la página (1.0396ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+✔ muchas reservas a la vez de las últimas plazas no pasan de la capacidad (331.8529ms)
+[liteapi] upstream supplier timeout (code 5021) at node lpx-3
+✔ un error en crudo del proveedor no llega al cliente: se enseña uno propio en español (132.9753ms)
+[liteapi] Esa habitación ya no está disponible. Elige otra.
+✔ los mensajes propios de LiteAPI (ya pensados para el cliente) se enseñan tal cual (15.8796ms)
+[liteapi] Cannot read properties of undefined (reading 'rates')
+✔ un fallo interno (no de LiteAPI) tampoco se enseña (12.4418ms)
+✔ fechas flexibles: límites de mes, duración y fines de semana (2.7717ms)
+✔ cotiza estancias completas, dos adultos y filtra el total con tasas, no el precio por noche (3.6312ms)
+✔ no compara tasas de otra moneda como si fueran euros (1.5316ms)
+✔ reutiliza consultas simultáneas y precios comprobados, con aviso de sandbox (1.3474ms)
+✔ fallos del proveedor o falta de conexión nunca generan precios simulados (1.425ms)
+✔ API valida entradas, evita caché pública y solo expone tarifas comprobadas (134.2158ms)
+✔ pasados 10 min sirve el último resultado al instante y lo renueva en segundo plano (24.3982ms)
+✔ warm calcula por adelantado la portada y lo pedido hace poco (1.7138ms)
+✔ warm con recent: false solo renueva la portada indicada (0.7781ms)
+[liteapi vuelos] El pago todavía no se ha completado.
+✔ vuelos reales: búsqueda, precio, datos de pasajeros, pago y confirmación (261.7322ms)
+[liteapi vuelos] provider error
+✔ vuelos: si la aerolínea no confirma tras el pago, se avisa al titular (4578.2352ms)
+✔ vuelos: con LITEAPI_FLIGHTS=off y hoteles reales no se ofrecen vuelos (ni simulados) (22.2421ms)
+✔ vuelos reales: calendario por días (con caché) y ofertas de rutas populares (83.0717ms)
+✔ Cuenca ES y Cuenca Ecuador usan países y cachés distintos, sin elegir la primera localidad (40.9532ms)
+✔ destino sin ciudad de catálogo conserva búsqueda geográfica acotada al país (3.2734ms)
+[liteapi] El precio ha cambiado a 241,50 €. Revisa el nuevo total y confirma otra vez.
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+✔ hoteles, precios por noche, reserva y cancelación con LiteAPI (994.4116ms)
+✔ con la clave real, sin ALLOW_REAL_BOOKINGS se ven precios pero no se reserva (30.0901ms)
+✔ la clave se limpia de espacios y comillas al pegarla (0.4922ms)
+[liteapi] invalid api key
+✔ /api/health muestra el último error de LiteAPI sin la clave (16.7916ms)
+✔ buscar hoteles no espera detrás de los precios del calendario en cola (63.0107ms)
+✔ si al bloquear la habitación sale más cara que el presupuesto, no se reserva (1.5463ms)
+✔ si la habitación se agota al bloquearla, el aviso sale en español (0.9186ms)
+[liteapi] El precio ha cambiado a 241,50 €. Revisa el nuevo total y confirma otra vez.
+[liteapi] El pago todavía no se ha completado.
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+✔ pago del cliente: checkout, pago pendiente, confirmación y datos internos ocultos (48.4189ms)
+[liteapi] supplier error
+✔ pago cobrado sin reserva confirmada: aviso al titular (56.4717ms)
+✔ los huéspedes (adultos y edades de niños) llegan a LiteAPI y cada grupo tiene su precio (3.39ms)
+✔ hoteles: más filtros (servicios, puntuación, régimen) y orden (41.8028ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a a@b.c
+[email] Resend respondió 500: nope
+✔ email de confirmación con Resend: datos, escape de HTML y aviso de prueba (27.7226ms)
+✔ sin clave no se envía nada, y un fallo de Resend no rompe nada (4.8526ms)
+[email] Resend respondió 403: {"message":"You can only send testing emails to your own email address"} — Con el remitente onboarding@resend.dev solo se envía al email de tu cuenta de Resend: verifica un dominio en Resend y ponlo en MAIL_FROM.
+✔ la web envía el email al reservar y al cancelar (129.1824ms)
+[email] ADMIN_EMAIL no está configurado: nadie recibe el aviso de pago sin reserva DL-3
+✔ /api/health dice si el email está activo y su último error, con pista para onboarding@resend.dev (23.3939ms)
+✔ tasas a pagar en el hotel, cancelación sin reembolso y aviso al titular (2.9012ms)
+✔ campaña de Navidad solo para la portada del mercado español y dentro de las fechas (2.5047ms)
+✔ el francés busca hoteles franceses y el español incluye España y países hispanohablantes (3.7173ms)
+✔ compara precios completos de dos alojamientos modestos y conserva descuentos reales (1.3191ms)
+✔ todos los idiomas tienen un perfil independiente y un idioma desconocido usa español (0.6728ms)
+[liteapi ofertas] CDG NCE unavailable
+[liteapi ofertas] CDG AGP unavailable
+[liteapi ofertas] CDG LIS unavailable
+✔ API de vuelos usa París en francés y Madrid en español, sin compartir cachés ni conservar tarifas fallidas (111.7521ms)
+✔ los destinos y rutas de portada cambian cada día y se repiten dentro del mismo día (1.5738ms)
+✔ con el país del visitante, las ofertas siguen a ese país y no al idioma (1.1766ms)
+✔ el país sale de la cabecera del proxy y se ignoran valores no válidos (1.4775ms)
+✔ contadores memoria: incremento concurrente y periodo acotado (1.9052ms)
+✔ contadores postgres: incremento concurrente y periodo acotado (97.6931ms)
+✔ medición sin datos personales y estadísticas privadas para el administrador (124.9815ms)
+✔ métricas: solo cuentan personas (robots, PageSpeed, Chrome falso antiguo e IP excluidas fuera) (34.979ms)
+✔ Cloudflare Web Analytics solo con CF_BEACON_TOKEN (39.1316ms)
+✔ sin destino, la portada mezcla hoteles de varias ciudades (no solo Madrid) (113.0645ms)
+✔ con destino escrito, solo esa ciudad (20.7181ms)
+✔ nearestStay elige la ventana libre más cercana al objetivo, no inventa días (3.3758ms)
+✔ cheapestStay sigue eligiendo la más barata (0.4253ms)
+✔ /api/hotels con checkIn incluye requested y nearestStay reales por hotel (92.5844ms)
+✔ /api/hotels sin checkIn no devuelve requested (9.2917ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a eva@test.com
+✔ añade hoteles reales de OpenStreetMap para cualquier ciudad y permite reservarlos (180.0606ms)
+[osm] Nominatim respondió 429
+✔ si OpenStreetMap falla se muestran los hoteles del catálogo y un aviso (26.8465ms)
+✔ el intérprete local reconoce ciudades fuera del catálogo (4.1442ms)
+✔ precios: primero las noches pedidas y después el resto del calendario, sin huecos ni repetidos (1.8913ms)
+✔ descuento exclusivamente a partir del precio original del proveedor y misma moneda (2.0954ms)
+✔ precio inicial por tarifa solo cuando representa una habitación completa (0.5151ms)
+✔ cola de LiteAPI: las noches pedidas no esperan detrás de las tareas de fondo ni del calendario (80.3887ms)
+✔ trayectos de tren: en los dos sentidos, directos o con transbordo (2.9479ms)
+✔ enlace de reserva con RAILEUROPE_URL (0.5289ms)
+✔ /api/trains compara con el avión y propone destinos (124.3611ms)
+✔ la IA entiende los trenes y «cómo ir de X a Y» (100.5634ms)
+✔ valoraciones: un 10 exacto se cambia por la media de las opiniones; sin datos fiables, sin nota (96.656ms)
+✔ valoraciones: 9,5 o más con menos de 50 opiniones también se comprueba (13.1282ms)
+✔ un pago que el cliente no volvió a confirmar se confirma solo y le llega el correo (46.814ms)
+✔ los recientes se dejan en paz: el cliente puede estar aún en la pasarela (6.1746ms)
+[conciliación] DL-FALLO222 supplier rejected
+✔ sin pagar: se espera hasta 24 h y después caduca, sin avisos (38.7249ms)
+✔ si el hotel falla se avisa al titular una sola vez, aunque la revisión se repita (28.9605ms)
+✔ las reservas caducadas no salen en «Mis reservas» (100.4832ms)
+✔ reserva: la tarifa reembolsable se elige por defecto si cuesta poco más (≤ 15 € o ≤ 5 %) (58.0667ms)
+✔ la IA pregunta qué ciudad si hay varias con ese nombre (38.2194ms)
+✔ la IA pregunta «¿Querías decir…?» si el nombre está mal escrito (12.8545ms)
+✔ la marca DíasLibres no se traduce en ningún idioma (111.9177ms)
+✔ una dirección que no existe da 404 con la marca y enlaces, en su idioma (38.1571ms)
+✔ los mejor valorados de una ciudad no incluyen alojamientos de otra ciudad (1.7297ms)
+✔ las peticiones de fondo (escapadas) no dejan sin precios al calendario (29.1355ms)
+✔ una petición de fondo que lleva más de 3 s esperando pasa delante del calendario (30.624ms)
+✔ la IP la pone el proxy de Render: inventar X-Forwarded-For no salta el límite de intentos (146.4589ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a ana@test.com
+✔ los códigos de reserva son largos, sin caracteres confusos, y no se repiten (40.7589ms)
+✔ el enlace para entrar sale de la dirección oficial, no de la cabecera Host (11.1298ms)
+✔ una fecha mal escrita no tumba la búsqueda y el 31 de febrero no existe (54.9445ms)
+✔ «hoy» es el día en España: a las 00:30 de Madrid ya es el día siguiente (0.7299ms)
+✔ la búsqueda con IA, los pagos y las reservas de prueba tienen límite por IP (37.7451ms)
+✔ confirmar un pago de hotel sin LiteAPI no da la falsa alarma de «pago sin reserva» (41.3673ms)
+✔ cabeceras de seguridad y sin «X-Powered-By» (15.0025ms)
+✔ HTTP del dominio canónico redirige a HTTPS conservando ruta y query (30.5523ms)
+✔ estadísticas geográficas antiguas no vuelven a mostrar hoteles del país erróneo (48.0836ms)
+✔ portada: título y descripción nuevos, H1 de la propuesta Figma y traducciones (123.5599ms)
+✔ portada con parámetros (vuelta del pago): noindex y sin hreflang (7.706ms)
+✔ páginas generales en los 7 idiomas: 200, canonical, hreflang, H1 propio y enlaces (193.4359ms)
+✔ páginas generales traducidas: sin frases en español fuera de /es (58.7301ms)
+✔ /hoteles enlaza a todas las ciudades y /vuelos a las rutas (4.8396ms)
+✔ datos estructurados: WebSite, TravelAgency con Gusansoft y migas en las páginas generales (8.0222ms)
+✔ ciudades, filtros y rutas siguen igual (25.1521ms)
+✔ sitemaps: índice por idioma y páginas generales dentro (43.4687ms)
+✔ robots.txt y llms.txt (4.4625ms)
+✔ almacén fichero/memoria: guardar, buscar, actualizar y cancelar (2.2671ms)
+✔ almacén PostgreSQL: guardar, buscar, actualizar y cancelar (105.2158ms)
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a eva@test.com
+[email] Ni RESEND_API_KEY ni SMTP_USER/SMTP_PASS: no se envía el email a eva@test.com
+✔ la web funciona igual guardando en PostgreSQL (148.6503ms)
+✔ sugerencias locales: sin tildes ni mayúsculas y en cada idioma (38.732ms)
+✔ sugerencias: añade LiteAPI, quita duplicados y descarta calles (4.0432ms)
+✔ sugerencias: si LiteAPI falla o tarda, responde con la lista propia (59.8481ms)
+✔ sugerencias de aeropuerto: solo ciudades con aeropuerto (3.0674ms)
+✔ sugerencias: no repite una ciudad propia con su nombre en otro idioma (5.0825ms)
+ℹ tests 135
+ℹ suites 0
+ℹ pass 135
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10580.1986
