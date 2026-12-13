@@ -38,7 +38,7 @@ if [ "$code" = "200" ] && grep -q '"ok":true' /tmp/v2-health.json; then
   # proveedor externo: lastLiteApiError con status != 200 es fallo de proveedor
   if grep -q '"lastLiteApiError":null' /tmp/v2-health.json; then ok "proveedor-liteapi"; else
     err=$(python3 -c "import json;print(json.load(open('/tmp/v2-health.json'))['lastLiteApiError'])" 2>/dev/null)
-    if echo "$err" | grep -q '"status": *200'; then ok "proveedor-liteapi"; else alerta "proveedor-liteapi" "LiteAPI respondió con error: $err" "revisar LITEAPI_KEY y conectividad del VPS; comprobar panel LiteAPI"; fi
+    if echo "$err" | grep -qE "status['\"]?: *200"; then ok "proveedor-liteapi"; else alerta "proveedor-liteapi" "LiteAPI respondió con error: $err" "revisar LITEAPI_KEY y conectividad del VPS; comprobar panel LiteAPI"; fi
   fi
   # correo
   if grep -q '"enabled":true' /tmp/v2-health.json; then ok "correo-resend"; else alerta "correo-resend" "mail desactivado en /api/health" "revisar RESEND_API_KEY y dominio verificado en Resend"; fi
