@@ -62,7 +62,7 @@ function metric(event) {
     clearTimeout(timer);
     gestures.forEach((g) => removeEventListener(g, engage, true));
     document.removeEventListener('visibilitychange', arm);
-    metric('page_view');
+    sendMetric('page_view');
     for (const e of metricQueue.splice(0)) sendMetric(e);
   };
   function arm() {
@@ -455,10 +455,7 @@ function initialUi(item, data, checkIn) {
 // Algunos visores (iframes aislados) bloquean el envío de formularios y el evento
 // submit nunca llega: los formularios se envían con clic en su botón o con Enter.
 function onSend(form, handler) {
-  const run = () => {
-    if (form.reportValidity()) handler();
-    else if (form === bookForm && state.booking?.trackPayment) metric('hotel_invalid');
-  };
+  const run = () => { if (form.reportValidity()) handler(); };
   form.addEventListener('submit', (e) => e.preventDefault());
   form.querySelectorAll('[data-send]').forEach((b) => b.addEventListener('click', run));
   form.addEventListener('keydown', (e) => {
@@ -466,7 +463,6 @@ function onSend(form, handler) {
   });
 }
 
-$('#escapeForm').addEventListener('submit', () => metric('escape_search'));
 onSend(filters, search);
 $('#clearFilters').addEventListener('click', () => {
   filters.reset();
@@ -1255,11 +1251,6 @@ function bookingRequest() {
 }
 
 async function refreshQuote() {
-  const booking = state.booking;
-  const request = booking.request = Symbol();
-  const current = () => dialog.open && state.booking === booking && booking.request === request;
-  $('#bookExtra').hidden = true;
-  $('#bookTotal').textContent = '…';
   const err = $('#bookError');
   const btn = $('#bookConfirm');
   btn.disabled = true;
@@ -1269,22 +1260,17 @@ async function refreshQuote() {
       q = await api('/api/quote', { method: 'POST', body: JSON.stringify(bookingRequest()) });
     } catch (e) {
       // La habitación elegida ya no está (o no hay para tantas habitaciones): se vuelve a la más barata.
-      if (!current() || !booking.room || e.body?.reason !== 'unavailable') throw e;
+      if (!state.booking.room) throw e;
       state.booking.room = null;
       q = await api('/api/quote', { method: 'POST', body: JSON.stringify(bookingRequest()) });
     }
-    if (!current()) return;
-    if (!Number.isFinite(q.total) || q.total <= 0) throw new Error(t('Error de conexión'));
     state.booking.quote = q;
     state.booking.room = q.room || null;
     showOffer(q);
     renderRooms(q);
-    if (booking.trackPayment) metric('hotel_quote_ready');
     err.hidden = true;
     btn.disabled = !!state.bookingBlocked;
   } catch (e) {
-    if (!current()) return;
-    if (booking.trackPayment) metric(e.body?.reason === 'unavailable' ? 'hotel_unavailable' : 'hotel_quote_error');
     $('#bookTotal').textContent = '—';
     $('#roomBox').hidden = true;
     err.textContent = e.message;
@@ -1298,8 +1284,9 @@ function showOffer(q) {
   $('#bookTotal').textContent = eur2(q.total);
   state.booking.total = q.total;
   const extra = $('#bookExtra');
-  extra.textContent = [q.roomName, q.board && t(q.board),
-    typeof q.refundable === 'boolean' && cancelText(q)].filter(Boolean).join(' · ');
+  extra.textContent = q.roomName
+    ? `${q.roomName}${q.board ? ' · ' + t(q.board) : ''} · ${cancelText(q)}`
+    : '';
   // Tasas que no van en el total y se pagan en el hotel (p. ej. tasa turística).
   if (q.payAtHotel?.length) extra.textContent += ' · ' + t('además, a pagar en el hotel: {list}', { list: payAtHotelText(q.payAtHotel) });
   if (q.promotion) extra.insertAdjacentHTML('beforeend', promotionHtml(q.promotion));
@@ -1307,7 +1294,7 @@ function showOffer(q) {
   if (q.refundablePick && q.refundable) {
     extra.insertAdjacentHTML('beforeend', `<span class="refundable-pick" style="display:block">${esc(t('Te proponemos la tarifa con cancelación gratuita: solo {extra} más que la no reembolsable ({cheapest}). Puedes elegir otra en la lista de habitaciones.', { extra: eur2(q.refundablePick.extra), cheapest: eur2(q.refundablePick.cheapestTotal) }))}</span>`);
   }
-  extra.hidden = !extra.textContent;
+  extra.hidden = !q.roomName && !q.promotion && !q.payAtHotel?.length && !q.refundablePick;
 }
 function promotionHtml(p) {
   if (!p || p.currency !== 'EUR' || !(p.originalTotal > p.total) || !(p.savings > 0)) return '';
@@ -1386,8 +1373,6 @@ function openBooking(item, ui, isFlight) {
   state.bookingBlocked = !isFlight && item.origin === 'liteapi' && state.data.live?.bookingEnabled === false;
   state.booking.pays = !isFlight && item.origin === 'liteapi' && state.data.live?.payment === 'customer';
   $('#bookConfirm').hidden = state.bookingBlocked;
-  state.booking.trackPayment = state.booking.pays && !state.bookingBlocked && !state.data.live?.sandbox;
-  if (state.booking.trackPayment) metric('hotel_payment_start');
   setHotelReview(false);
   $('#bookNote').textContent = item.origin !== 'liteapi'
     ? t('Reserva de prueba: no se envía al hotel ni a la aerolínea.')
@@ -1403,11 +1388,7 @@ function openBooking(item, ui, isFlight) {
 }
 bookForm.units.addEventListener('change', refreshQuote);
 
-function trackHotelClose() {
-  if (state.booking?.trackPayment && !state.booking.checkoutRequested) metric('hotel_closed');
-}
-dialog.addEventListener('cancel', trackHotelClose);
-$('#bookCancel').addEventListener('click', () => { trackHotelClose(); dialog.close(); });
+$('#bookCancel').addEventListener('click', () => dialog.close());
 $('#bookEdit').addEventListener('click', () => {
   setHotelReview(false);
   bookForm.name.focus();
@@ -1472,18 +1453,16 @@ function setHotelReview(reviewing) {
   review.hidden = !reviewing;
   review.textContent = reviewing ? `${bookForm.name.value.trim()} · ${bookForm.email.value.trim()} · ${t('Habitaciones')}: ${bookForm.units.value}` : '';
   $('#bookTitle').textContent = reviewing ? t('Revisa tu reserva') : state.booking.isFlight ? t('Reservar vuelo') : t('Reservar hotel');
-  $('#bookConfirm').textContent = state.booking.pays ? t(reviewing ? 'Continuar al pago' : 'Revisa tu reserva') : t('Confirmar reserva');
+  $('#bookConfirm').textContent = state.booking.pays ? t(reviewing ? 'Continuar al pago' : 'Revisar y pagar') : t('Confirmar reserva');
   showPayForm(false);
 }
 
 async function startPayment() {
-  state.booking.checkoutRequested = true;
   metric('checkout_start');
   const co = await api('/api/checkout', {
     method: 'POST',
     body: JSON.stringify({ ...bookingRequest(), expectedTotal: state.booking.total, name: bookForm.name.value, email: bookForm.email.value }),
   }).catch((err) => { metric('checkout_error'); throw err; });
-  if (state.booking.trackPayment) metric('hotel_checkout_ready');
   store.set('dl-email', bookForm.email.value.trim());
   $('#payHint').innerHTML = t('Total a pagar: <b>{total}</b>', { total: eur2(co.total) }) + ' · ' + t('código {code}', { code: esc(co.code) }) +
     (co.publicKey === 'sandbox' ? '<br>' + t('Entorno de pruebas: usa la tarjeta <b>4242 4242 4242 4242</b>, cualquier fecha futura y cualquier CVC.') : '');
@@ -1519,7 +1498,6 @@ onSend(bookForm, async () => {
   if (btn.disabled || btn.hidden) return;
   if (state.booking.pays && !state.booking.reviewing) {
     $('#bookError').hidden = true;
-    if (state.booking.trackPayment) metric('hotel_review');
     setHotelReview(true);
     btn.focus();
     return;
@@ -1537,8 +1515,8 @@ onSend(bookForm, async () => {
       $('#bookError').textContent = err.message;
       $('#bookError').hidden = false;
     } finally {
-      if (state.booking.reviewing) btn.disabled = false;
-      btn.textContent = t(state.booking.reviewing ? 'Continuar al pago' : 'Revisa tu reserva');
+      btn.disabled = false;
+      btn.textContent = t(state.booking.reviewing ? 'Continuar al pago' : 'Revisar y pagar');
     }
     return;
   }
@@ -2071,7 +2049,7 @@ function setFlightReview(reviewing) {
   review.hidden = !reviewing;
   review.textContent = reviewing ? [...flightCustomer().passengers.map(p => `${p.firstName} ${p.lastName}`), flightForm.email.value.trim()].join(' · ') : '';
   $('h2', flightForm).textContent = t(reviewing ? 'Revisa tu reserva' : 'Reservar vuelo');
-  $('#flightConfirm').textContent = t(reviewing ? 'Continuar al pago' : 'Revisa tu reserva');
+  $('#flightConfirm').textContent = t(reviewing ? 'Continuar al pago' : 'Revisar y pagar');
   showFlightPay(false);
 }
 
