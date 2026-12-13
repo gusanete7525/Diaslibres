@@ -55,3 +55,19 @@ systemctl restart diaslibres
 
 - Auto-deploy en el VPS (hook post-receive en el repo del VPS o cron con `git fetch && diff` contra `.deployed-revision`).
 - Verificación de backups de PostgreSQL (`pg_dump`) con política de retención documentada.
+
+## Copias de seguridad de PostgreSQL (probado el 13/12/2026)
+
+Procedimiento verificado en el VPS (entorno aislado: BD temporal `diaslibres_restore_test`):
+
+```bash
+# Backup (formato comprimido)
+pg_dump -h 127.0.0.1 -U diaslibres -d diaslibres -Fc -f /opt/apps/backups/postgres/diaslibres-$(date +%Y%m%d-%H%M%S).dump
+# Restauración de prueba en BD aislada (como superusuario postgres)
+su postgres -c "createdb diaslibres_restore_test && pg_restore -d diaslibres_restore_test <dump>"
+# Verificación: filas prod vs restaurada (bookings: 12 = 12 ✅) y luego dropdb
+```
+
+Resultado 13/12/2026: dump de 419 KB, restauración correcta (12/12 filas en `bookings`), BD de prueba eliminada. Backup conservado en `/opt/apps/backups/postgres/`.
+
+**Política recomendada (pendiente de autorización):** cron diario `pg_dump` a `/opt/apps/backups/postgres/` con retención 30 días + copia externa.
